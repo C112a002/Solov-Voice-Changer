@@ -48,6 +48,13 @@ const PRESETS = [
   { id: "fast",     icon: "rocket_launch",  color: "#fca5a5", name: "快轉",     pitch: 3,   speed: 1.55, echo: 0,  reverb: 0,  robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
 ];
 
+const DEFAULT_SETTINGS = {
+  pitch: 0, speed: 1, echo: 0, reverb: 0, robot: 0, distortion: 0,
+  eqLow: 0, eqMid: 0, eqHigh: 0, gain: 0, pan: 0, echoTime: 0.27,
+  tone: "natural", ringFreq: 35,
+};
+
+const dbFormat = (v) => (v > 0 ? "+" : "") + Number(v).toFixed(1) + " dB";
 const SLIDERS = [
   { key: "pitch",      format: (v) => (v > 0 ? "+" : "") + v + " 半音" },
   { key: "speed",      format: (v) => Number(v).toFixed(2) + "×" },
@@ -55,6 +62,12 @@ const SLIDERS = [
   { key: "reverb",     format: (v) => v + "%" },
   { key: "robot",      format: (v) => v + "%" },
   { key: "distortion", format: (v) => v + "%" },
+  { key: "eqLow",      format: dbFormat },
+  { key: "eqMid",      format: dbFormat },
+  { key: "eqHigh",     format: dbFormat },
+  { key: "gain",       format: dbFormat },
+  { key: "pan",        format: (v) => v == 0 ? "中央" : (v < 0 ? "左 " + Math.abs(v) : "右 " + v) },
+  { key: "echoTime",   format: (v) => Number(v).toFixed(2) + " 秒" },
 ];
 
 let ringFreq = 35;           // 機器人環形調變頻率（由預設決定）
@@ -65,7 +78,7 @@ let peaks = null;            // 波形峰值
 let lastProgress = 0;
 
 function readSettings() {
-  const s = { tone: $("toneSelect").value, ringFreq };
+  const s = { ...DEFAULT_SETTINGS, tone: $("toneSelect").value, ringFreq };
   for (const { key } of SLIDERS) s[key] = Number($("set-" + key).value);
   return s;
 }
@@ -80,31 +93,136 @@ function markCustom() {
   activePresetId = null;
   document.querySelectorAll(".preset").forEach((el) => el.classList.remove("active"));
   saveVoiceSettings();
+  scheduleLiveUpdate();
 }
 
 function applyPreset(preset) {
   activePresetId = preset.id;
-  ringFreq = preset.ringFreq;
-  for (const { key } of SLIDERS) $("set-" + key).value = preset[key];
-  $("toneSelect").value = preset.tone;
+  ringFreq = preset.ringFreq || DEFAULT_SETTINGS.ringFreq;
+  for (const { key } of SLIDERS) {
+    $("set-" + key).value = preset[key] != null ? preset[key] : DEFAULT_SETTINGS[key];
+  }
+  $("toneSelect").value = preset.tone || "natural";
   refreshSliderLabels();
   document.querySelectorAll(".preset").forEach((el) =>
     el.classList.toggle("active", el.dataset.preset === preset.id));
   saveVoiceSettings();
-  setPlaybackStatus(audioBuffer ? `已切換為「${preset.name}」，按播放變聲聽聽看。` : `已選擇「${preset.name}」，錄音或上傳後即可播放。`);
+  scheduleLiveUpdate();
+  if (liveState) {
+    setPlaybackStatus(`即時監聽中，已切換為「${preset.name}」。`);
+  } else {
+    setPlaybackStatus(audioBuffer ? `已切換為「${preset.name}」，按播放變聲聽聽看。` : `已選擇「${preset.name}」，錄音或上傳後即可播放。`);
+  }
 }
 
-/* 預設按鈕 */
-const presetGrid = $("presetGrid");
-for (const preset of PRESETS) {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "preset";
-  btn.dataset.preset = preset.id;
-  btn.innerHTML = `<span class="preset-icon" style="--icon-color:${preset.color}" aria-hidden="true">${iconUse(preset.icon)}</span><span class="preset-name">${preset.name}</span>`;
-  btn.addEventListener("click", () => applyPreset(preset));
-  presetGrid.appendChild(btn);
+/* ---------- 自訂預設 ---------- */
+let customPresets = loadCustomPresets();
+
+function loadCustomPresets() {
+  try {
+    const list = JSON.parse(localStorage.getItem("solov-custom-presets") || "[]");
+    return Array.isArray(list) ? list.filter((p) => p && p.name) : [];
+  } catch (_) { return []; }
 }
+function persistCustomPresets() {
+  try { localStorage.setItem("solov-custom-presets", JSON.stringify(customPresets)); } catch (_) {}
+}
+
+const presetGrid = $("presetGrid");
+function renderPresets() {
+  presetGrid.innerHTML = "";
+  const all = [
+    ...PRESETS,
+    ...customPresets.map((p) => ({
+      ...p, id: "custom:" + p.name, icon: "tune", color: "#22d3ee", custom: true,
+    })),
+  ];
+  for (const preset of all) {
+    const wrap = document.createElement("div");
+    wrap.className = "preset-wrap";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset" + (preset.id === activePresetId ? " active" : "");
+    btn.dataset.preset = preset.id;
+    btn.innerHTML = `<span class="preset-icon" style="--icon-color:${preset.color}" aria-hidden="true">${iconUse(preset.icon)}</span><span class="preset-name">${preset.name}</span>`;
+    btn.addEventListener("click", () => applyPreset(preset));
+    wrap.appendChild(btn);
+    if (preset.custom) {
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "preset-delete";
+      del.title = `刪除自訂預設「${preset.name}」`;
+      del.setAttribute("aria-label", del.title);
+      del.innerHTML = iconUse("close");
+      del.addEventListener("click", () => {
+        customPresets = customPresets.filter((p) => p.name !== preset.name);
+        persistCustomPresets();
+        if (activePresetId === preset.id) activePresetId = null;
+        renderPresets();
+        setPlaybackStatus(`已刪除自訂預設「${preset.name}」。`);
+      });
+      wrap.appendChild(del);
+    }
+    presetGrid.appendChild(wrap);
+  }
+}
+renderPresets();
+
+$("savePresetBtn").addEventListener("click", () => {
+  const name = $("customPresetName").value.trim();
+  if (!name) {
+    setPlaybackStatus("請先輸入自訂預設的名稱。");
+    $("customPresetName").focus();
+    return;
+  }
+  const preset = { ...readSettings(), name };
+  const existing = customPresets.findIndex((p) => p.name === name);
+  if (existing >= 0) customPresets[existing] = preset;
+  else customPresets.push(preset);
+  persistCustomPresets();
+  activePresetId = "custom:" + name;
+  renderPresets();
+  saveVoiceSettings();
+  $("customPresetName").value = "";
+  setPlaybackStatus(`已儲存自訂預設「${name}」。`);
+});
+
+$("exportPresetsBtn").addEventListener("click", () => {
+  if (!customPresets.length) {
+    setPlaybackStatus("還沒有自訂預設可以匯出，先儲存一個吧。");
+    return;
+  }
+  downloadBlob(
+    new Blob([JSON.stringify(customPresets, null, 2)], { type: "application/json" }),
+    "solov-voice-presets.json");
+  setPlaybackStatus(`已匯出 ${customPresets.length} 個自訂預設。`);
+});
+
+$("importPresetsBtn").addEventListener("click", () => $("importPresetsFile").click());
+$("importPresetsFile").addEventListener("change", async () => {
+  const file = $("importPresetsFile").files[0];
+  $("importPresetsFile").value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const list = Array.isArray(data) ? data : [data];
+    let added = 0;
+    for (const item of list) {
+      if (!item || typeof item.name !== "string" || !item.name.trim()) continue;
+      const preset = { ...DEFAULT_SETTINGS, ...item, name: item.name.trim().slice(0, 20) };
+      const existing = customPresets.findIndex((p) => p.name === preset.name);
+      if (existing >= 0) customPresets[existing] = preset;
+      else customPresets.push(preset);
+      added++;
+    }
+    if (!added) throw new Error("no presets");
+    persistCustomPresets();
+    renderPresets();
+    setPlaybackStatus(`已匯入 ${added} 個自訂預設。`);
+  } catch (_) {
+    setPlaybackStatus("匯入失敗：這個檔案不是有效的預設 JSON。");
+  }
+});
 
 for (const { key } of SLIDERS) {
   $("set-" + key).addEventListener("input", () => { refreshSliderLabels(); markCustom(); });
@@ -177,20 +295,16 @@ function toneFilters(ctx, tone) {
 }
 
 /**
- * 建立變聲處理鏈。回傳 { start, stop, totalDuration }。
- * 同一套鏈同時用於即時播放（AudioContext）與下載渲染（OfflineAudioContext），
+ * 效果鏈：輸入 → EQ → 失真 → 音色 → 機器人 → 主輸出 → 聲像 → 壓縮器，
+ * 回音與混響以 send 方式並聯。錄音播放、離線匯出、即時監聽共用同一套，
  * 所以聽到的和下載到的會一致。
  */
-function buildVoiceGraph(ctx, buffer, settings, destination) {
-  const playbackRate = Math.pow(2, settings.pitch / 12) * settings.speed;
-  const echo = settings.echo / 100;
-  const reverb = settings.reverb / 100;
-  const robot = settings.robot / 100;
-  const distortion = settings.distortion / 100;
-
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.playbackRate.value = playbackRate;
+function buildEffectChain(ctx, settings, destination) {
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  const echo = s.echo / 100;
+  const reverb = s.reverb / 100;
+  const robot = s.robot / 100;
+  const distortion = s.distortion / 100;
 
   const compressor = ctx.createDynamicsCompressor();
   compressor.threshold.value = -18;
@@ -200,14 +314,39 @@ function buildVoiceGraph(ctx, buffer, settings, destination) {
   compressor.release.value = 0.18;
   compressor.connect(destination);
 
+  let panNode = null;
+  if (ctx.createStereoPanner) {
+    panNode = ctx.createStereoPanner();
+    panNode.pan.value = Math.max(-1, Math.min(1, s.pan / 50));
+    panNode.connect(compressor);
+  }
+  const mixBus = panNode || compressor;
+
   const master = ctx.createGain();
   master.gain.value = 0.92;
-  master.connect(compressor);
+  master.connect(mixBus);
 
-  // 輸入 → 失真 → 音色濾波
-  let head = ctx.createGain();
-  head.gain.value = 0.95;
-  source.connect(head);
+  const input = ctx.createGain();
+  input.gain.value = 0.95 * Math.pow(10, s.gain / 20);
+
+  // 三段 EQ
+  let head = input;
+  if (s.eqLow || s.eqMid || s.eqHigh) {
+    const bands = [
+      ["lowshelf", 200, null, s.eqLow],
+      ["peaking", 1000, 0.9, s.eqMid],
+      ["highshelf", 4000, null, s.eqHigh],
+    ];
+    for (const [type, freq, q, gain] of bands) {
+      if (!gain) continue;
+      const f = ctx.createBiquadFilter();
+      f.type = type; f.frequency.value = freq; f.gain.value = gain;
+      if (q != null) f.Q.value = q;
+      head.connect(f);
+      head = f;
+    }
+  }
+
   if (distortion > 0) {
     const shaper = ctx.createWaveShaper();
     shaper.curve = distortionCurve(distortion);
@@ -215,7 +354,7 @@ function buildVoiceGraph(ctx, buffer, settings, destination) {
     head.connect(shaper);
     head = shaper;
   }
-  for (const filter of toneFilters(ctx, settings.tone)) {
+  for (const filter of toneFilters(ctx, s.tone)) {
     head.connect(filter);
     head = filter;
   }
@@ -231,7 +370,7 @@ function buildVoiceGraph(ctx, buffer, settings, destination) {
     ring.gain.value = 0;
     const osc = ctx.createOscillator();
     osc.type = "sine";
-    osc.frequency.value = settings.ringFreq || 35;
+    osc.frequency.value = s.ringFreq || 35;
     const oscGain = ctx.createGain();
     oscGain.gain.value = robot;
     osc.connect(oscGain);
@@ -244,7 +383,7 @@ function buildVoiceGraph(ctx, buffer, settings, destination) {
   // 回音
   if (echo > 0) {
     const delay = ctx.createDelay(1);
-    delay.delayTime.value = 0.27;
+    delay.delayTime.value = s.echoTime;
     const feedback = ctx.createGain();
     feedback.gain.value = echo * 0.52;
     const wet = ctx.createGain();
@@ -253,7 +392,7 @@ function buildVoiceGraph(ctx, buffer, settings, destination) {
     delay.connect(feedback);
     feedback.connect(delay);
     delay.connect(wet);
-    wet.connect(compressor);
+    wet.connect(mixBus);
   }
 
   // 混響
@@ -264,23 +403,355 @@ function buildVoiceGraph(ctx, buffer, settings, destination) {
     wet.gain.value = reverb * 0.65;
     master.connect(convolver);
     convolver.connect(wet);
-    wet.connect(compressor);
+    wet.connect(mixBus);
   }
 
-  const tail = Math.max(echo > 0 ? 1.4 : 0, reverb > 0 ? 2.1 : 0);
   return {
-    totalDuration: buffer.duration / playbackRate + tail,
+    input,
+    startOscillators(when = 0) { oscillators.forEach((o) => o.start(when)); },
+    stopOscillators() {
+      oscillators.forEach((o) => { try { o.stop(); } catch (_) {} });
+    },
+    disconnect() {
+      try { input.disconnect(); } catch (_) {}
+      try { master.disconnect(); } catch (_) {}
+    },
+  };
+}
+
+function effectTailSeconds(settings) {
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  return Math.max(s.echo > 0 ? s.echoTime * 4 + 0.6 : 0, s.reverb > 0 ? 2.1 : 0);
+}
+
+/**
+ * 播放／匯出用的完整圖：音檔來源（裁切、淡入淡出、正規化）→ 效果鏈。
+ * editor: { trimStart, trimEnd（秒）, fadeIn, fadeOut（秒）, normalizeGain }
+ */
+function buildVoiceGraph(ctx, buffer, settings, destination, editor = {}) {
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  const playbackRate = Math.pow(2, s.pitch / 12) * s.speed;
+  const trimStart = Math.max(0, Math.min(editor.trimStart || 0, buffer.duration - 0.01));
+  const trimEnd = Math.max(trimStart + 0.01, Math.min(editor.trimEnd || buffer.duration, buffer.duration));
+  const selected = trimEnd - trimStart;
+  const fadeIn = Math.max(0, editor.fadeIn || 0);
+  const fadeOut = Math.max(0, editor.fadeOut || 0);
+  const baseGain = editor.normalizeGain || 1;
+
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = playbackRate;
+
+  const fadeGain = ctx.createGain();
+  fadeGain.gain.value = baseGain;
+  source.connect(fadeGain);
+
+  const chain = buildEffectChain(ctx, s, destination);
+  fadeGain.connect(chain.input);
+
+  const tail = effectTailSeconds(s);
+  return {
+    totalDuration: selected / playbackRate + tail,
     start(when = 0) {
-      source.start(when);
-      oscillators.forEach((o) => o.start(when));
+      const outDuration = selected / playbackRate;
+      const g = fadeGain.gain;
+      if (fadeIn > 0) {
+        g.setValueAtTime(0, when);
+        g.linearRampToValueAtTime(baseGain, when + Math.min(fadeIn, outDuration));
+      } else {
+        g.setValueAtTime(baseGain, when);
+      }
+      if (fadeOut > 0) {
+        const fadeStart = Math.max(when, when + outDuration - fadeOut);
+        g.setValueAtTime(baseGain, fadeStart);
+        g.linearRampToValueAtTime(0.0001, when + outDuration);
+      }
+      source.start(when, trimStart, selected);
+      chain.startOscillators(when);
     },
     stop() {
       try { source.stop(); } catch (_) {}
-      oscillators.forEach((o) => { try { o.stop(); } catch (_) {} });
+      chain.stopOscillators();
     },
     onEnded: (fn) => { source.onended = fn; },
   };
 }
+
+/* ---------------- 即時變聲：相位聲碼器音高偏移 ----------------
+   STFT 分析 → 真實頻率估計 → 頻譜搬移 → 相位累積合成，
+   在不改變時間流速下改變音高，供即時監聽使用。 */
+
+function fftInPlace(re, im, inverse) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      [re[i], re[j]] = [re[j], re[i]];
+      [im[i], im[j]] = [im[j], im[i]];
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const angle = ((inverse ? 2 : -2) * Math.PI) / len;
+    const wRe = Math.cos(angle);
+    const wIm = Math.sin(angle);
+    for (let i = 0; i < n; i += len) {
+      let curRe = 1;
+      let curIm = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const uRe = re[i + k];
+        const uIm = im[i + k];
+        const vRe = re[i + k + len / 2] * curRe - im[i + k + len / 2] * curIm;
+        const vIm = re[i + k + len / 2] * curIm + im[i + k + len / 2] * curRe;
+        re[i + k] = uRe + vRe;
+        im[i + k] = uIm + vIm;
+        re[i + k + len / 2] = uRe - vRe;
+        im[i + k + len / 2] = uIm - vIm;
+        const nextRe = curRe * wRe - curIm * wIm;
+        curIm = curRe * wIm + curIm * wRe;
+        curRe = nextRe;
+      }
+    }
+  }
+  if (inverse) {
+    for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  }
+}
+
+class PitchShifterCore {
+  constructor(sampleRate, fftSize = 2048) {
+    this.sampleRate = sampleRate;
+    this.fftSize = fftSize;
+    this.hop = fftSize / 4;
+    this.ratio = 1;
+    this.window = new Float64Array(fftSize);
+    for (let i = 0; i < fftSize; i++) {
+      this.window[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / fftSize);
+    }
+    this.prevPhase = new Float64Array(fftSize);
+    this.synthPhase = new Float64Array(fftSize);
+    this.inQueue = [];
+    this.outAccum = [];
+    this.envAccum = [];
+    this.readyQueue = [];
+  }
+  setRatio(ratio) {
+    this.ratio = Math.max(0.25, Math.min(4, ratio || 1));
+  }
+  processFrame(frame) {
+    const N = this.fftSize;
+    const hop = this.hop;
+    const re = new Float64Array(N);
+    const im = new Float64Array(N);
+    for (let i = 0; i < N; i++) re[i] = frame[i] * this.window[i];
+    fftInPlace(re, im, false);
+
+    const synthMag = new Float64Array(N / 2 + 1);
+    const synthFreq = new Float64Array(N / 2 + 1);
+    for (let k = 0; k <= N / 2; k++) {
+      const mag = Math.hypot(re[k], im[k]);
+      const phase = Math.atan2(im[k], re[k]);
+      const expected = (2 * Math.PI * hop * k) / N;
+      let delta = phase - this.prevPhase[k] - expected;
+      delta -= 2 * Math.PI * Math.round(delta / (2 * Math.PI));
+      this.prevPhase[k] = phase;
+      const trueFreq = (expected + delta) / hop;   // rad / sample
+      const target = Math.round(k * this.ratio);
+      if (target <= N / 2 && mag > synthMag[target]) {
+        synthMag[target] = mag;
+        synthFreq[target] = trueFreq * this.ratio;
+      }
+    }
+
+    const outRe = new Float64Array(N);
+    const outIm = new Float64Array(N);
+    for (let k = 0; k <= N / 2; k++) {
+      this.synthPhase[k] += synthFreq[k] * hop;
+      const mag = synthMag[k];
+      outRe[k] = mag * Math.cos(this.synthPhase[k]);
+      outIm[k] = mag * Math.sin(this.synthPhase[k]);
+      if (k > 0 && k < N / 2) {
+        outRe[N - k] = outRe[k];
+        outIm[N - k] = -outIm[k];
+      }
+    }
+    fftInPlace(outRe, outIm, true);
+
+    while (this.outAccum.length < N) {
+      this.outAccum.push(0);
+      this.envAccum.push(0);
+    }
+    for (let i = 0; i < N; i++) {
+      const w = this.window[i];
+      this.outAccum[i] += outRe[i] * w;
+      this.envAccum[i] += w * w;
+    }
+    for (let i = 0; i < hop; i++) {
+      const env = this.envAccum[i];
+      this.readyQueue.push(env > 1e-4 ? this.outAccum[i] / env : 0);
+    }
+    this.outAccum.splice(0, hop);
+    this.envAccum.splice(0, hop);
+  }
+  process(input, output) {
+    for (let i = 0; i < input.length; i++) this.inQueue.push(input[i]);
+    while (this.inQueue.length >= this.fftSize) {
+      this.processFrame(this.inQueue.slice(0, this.fftSize));
+      this.inQueue.splice(0, this.hop);
+    }
+    for (let i = 0; i < output.length; i++) {
+      output[i] = this.readyQueue.length ? this.readyQueue.shift() : 0;
+    }
+  }
+}
+
+function createPitchShiftNode(ctx, ratio) {
+  if (!ctx.createScriptProcessor) return null;
+  const core = new PitchShifterCore(ctx.sampleRate);
+  core.setRatio(ratio);
+  const node = ctx.createScriptProcessor(1024, 1, 1);
+  node.onaudioprocess = (e) => {
+    core.process(e.inputBuffer.getChannelData(0), e.outputBuffer.getChannelData(0));
+  };
+  node.pitchCore = core;
+  return node;
+}
+
+/* ---------------- 裝置選擇 ---------------- */
+
+function micConstraints(monitor = false) {
+  const deviceId = $("inputDeviceSelect").value;
+  return {
+    audio: {
+      ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+      echoCancellation: monitor,
+      noiseSuppression: false,
+      autoGainControl: false,
+    },
+  };
+}
+
+async function refreshDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const fill = (select, kind, fallbackLabel) => {
+      const previous = select.value;
+      const list = devices.filter((d) => d.kind === kind);
+      select.innerHTML = "";
+      const def = document.createElement("option");
+      def.value = "";
+      def.textContent = kind === "audioinput" ? "系統預設麥克風" : "系統預設輸出";
+      select.appendChild(def);
+      list.forEach((d, i) => {
+        if (!d.deviceId || d.deviceId === "default") return;
+        const option = document.createElement("option");
+        option.value = d.deviceId;
+        option.textContent = d.label || `${fallbackLabel} ${i + 1}`;
+        select.appendChild(option);
+      });
+      if ([...select.options].some((o) => o.value === previous)) select.value = previous;
+    };
+    fill($("inputDeviceSelect"), "audioinput", "麥克風");
+    if (window.AudioContext && "setSinkId" in AudioContext.prototype) {
+      $("outputDeviceField").hidden = false;
+      fill($("outputDeviceSelect"), "audiooutput", "輸出裝置");
+    }
+  } catch (_) { /* 沒有權限時清單可能是空的，忽略 */ }
+}
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+  navigator.mediaDevices.addEventListener("devicechange", refreshDevices);
+}
+$("outputDeviceSelect").addEventListener("change", async () => {
+  try {
+    await getAudioContext().setSinkId($("outputDeviceSelect").value);
+    setPlaybackStatus("已切換輸出裝置。");
+  } catch (_) {
+    setPlaybackStatus("這個瀏覽器無法切換輸出裝置。");
+  }
+});
+
+/* ---------------- 即時變聲監聽 ---------------- */
+
+let liveState = null;
+let liveRebuildTimer = null;
+
+function scheduleLiveUpdate() {
+  if (!liveState) return;
+  const settings = readSettings();
+  if (liveState.pitchNode && liveState.pitchNode.pitchCore) {
+    liveState.pitchNode.pitchCore.setRatio(Math.pow(2, settings.pitch / 12));
+  }
+  clearTimeout(liveRebuildTimer);
+  liveRebuildTimer = setTimeout(() => {
+    if (!liveState) return;
+    const ctx = getAudioContext();
+    try { liveState.pitchNode.disconnect(); } catch (_) {}
+    liveState.chain.stopOscillators();
+    liveState.chain.disconnect();
+    liveState.chain = buildEffectChain(ctx, readSettings(), ctx.destination);
+    liveState.pitchNode.connect(liveState.chain.input);
+    liveState.chain.startOscillators();
+  }, 180);
+}
+
+async function startMonitor() {
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    setPlaybackStatus("錄音中無法開啟即時監聽，請先停止錄音。");
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setPlaybackStatus("這個瀏覽器不支援麥克風監聽。");
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(micConstraints(true));
+  } catch (_) {
+    setPlaybackStatus("無法使用麥克風：請允許麥克風權限，並確認是在 HTTPS 網站上開啟。");
+    return;
+  }
+  stopPlayback();
+  const ctx = getAudioContext();
+  const settings = readSettings();
+  const source = ctx.createMediaStreamSource(stream);
+  const pitchNode = createPitchShiftNode(ctx, Math.pow(2, settings.pitch / 12))
+    || ctx.createGain();
+  const chain = buildEffectChain(ctx, settings, ctx.destination);
+  source.connect(pitchNode);
+  pitchNode.connect(chain.input);
+  chain.startOscillators();
+  liveState = { stream, source, pitchNode, chain };
+
+  $("monitorBtn").classList.add("active");
+  $("monitorBtn").innerHTML = iconUse("headphones") + "停止即時監聽";
+  $("recordBtn").disabled = true;
+  startLevelMeter(stream);
+  refreshDevices();
+  setPlaybackStatus("即時變聲監聽中：說話就能聽到效果，換預設或調參數會即時套用（速度參數不影響即時監聽）。請戴耳機避免回授。");
+}
+
+function stopMonitor() {
+  if (!liveState) return;
+  clearTimeout(liveRebuildTimer);
+  try { liveState.source.disconnect(); } catch (_) {}
+  try { liveState.pitchNode.disconnect(); } catch (_) {}
+  liveState.chain.stopOscillators();
+  liveState.chain.disconnect();
+  liveState.stream.getTracks().forEach((track) => track.stop());
+  liveState = null;
+  stopLevelMeter();
+  $("monitorBtn").classList.remove("active");
+  $("monitorBtn").innerHTML = iconUse("headphones") + "即時變聲監聽";
+  $("recordBtn").disabled = false;
+  setPlaybackStatus("已停止即時監聽。");
+}
+
+$("monitorBtn").addEventListener("click", () => {
+  if (liveState) stopMonitor();
+  else startMonitor();
+});
 
 /* ---------------- 載入聲音 ---------------- */
 
@@ -299,6 +770,76 @@ function formatDuration(seconds) {
   return m > 0 ? `${m} 分 ${s} 秒` : `${s} 秒`;
 }
 
+/* ---------------- 音檔編輯 ---------------- */
+
+function getTrimFractions() {
+  let start = Number($("editor-trimStart").value) / 100;
+  let end = Number($("editor-trimEnd").value) / 100;
+  if (!(end > start)) { start = 0; end = 1; }
+  return { start, end };
+}
+
+function peakInSelection(startSec, endSec) {
+  if (!audioBuffer) return 0;
+  let peak = 0;
+  for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
+    const data = audioBuffer.getChannelData(ch);
+    const from = Math.floor(startSec * audioBuffer.sampleRate);
+    const to = Math.min(data.length, Math.floor(endSec * audioBuffer.sampleRate));
+    const step = Math.max(1, Math.floor((to - from) / 200000));
+    for (let i = from; i < to; i += step) peak = Math.max(peak, Math.abs(data[i]));
+  }
+  return peak;
+}
+
+function getEditorOptions(withFades = true) {
+  if (!audioBuffer) return {};
+  const { start, end } = getTrimFractions();
+  const trimStart = start * audioBuffer.duration;
+  const trimEnd = end * audioBuffer.duration;
+  let normalizeGain = 1;
+  if (withFades && $("normalizeToggle").checked) {
+    const peak = peakInSelection(trimStart, trimEnd);
+    if (peak > 0.001) normalizeGain = Math.min(4, 0.89 / peak);
+  }
+  return {
+    trimStart,
+    trimEnd,
+    fadeIn: withFades ? Number($("editor-fadeIn").value) : 0,
+    fadeOut: withFades ? Number($("editor-fadeOut").value) : 0,
+    normalizeGain,
+  };
+}
+
+function updateTrimLabels() {
+  const { start, end } = getTrimFractions();
+  $("val-trimStart").textContent = Math.round(start * 100) + "%";
+  $("val-trimEnd").textContent = Math.round(end * 100) + "%";
+  $("val-fadeIn").textContent = Number($("editor-fadeIn").value).toFixed(1) + " 秒";
+  $("val-fadeOut").textContent = Number($("editor-fadeOut").value).toFixed(1) + " 秒";
+  if (audioBuffer) {
+    const selected = (end - start) * audioBuffer.duration;
+    $("trimInfo").textContent =
+      `選取範圍 ${formatDuration(start * audioBuffer.duration)} ～ ${formatDuration(end * audioBuffer.duration)}，共 ${formatDuration(selected)}。播放與匯出只會處理這一段。`;
+  } else {
+    $("trimInfo").textContent = "載入聲音後可以裁切要處理的範圍。";
+  }
+  drawWaveform(lastProgress);
+}
+
+for (const id of ["editor-trimStart", "editor-trimEnd", "editor-fadeIn", "editor-fadeOut"]) {
+  $(id).addEventListener("input", () => {
+    const startEl = $("editor-trimStart");
+    const endEl = $("editor-trimEnd");
+    if (Number(endEl.value) - Number(startEl.value) < 1) {
+      if (id === "editor-trimStart") endEl.value = Math.min(100, Number(startEl.value) + 1);
+      else startEl.value = Math.max(0, Number(endEl.value) - 1);
+    }
+    updateTrimLabels();
+  });
+}
+$("normalizeToggle").addEventListener("change", updateTrimLabels);
+
 async function loadAudioData(arrayBuffer, name) {
   stopPlayback();
   const ctx = getAudioContext();
@@ -310,7 +851,10 @@ async function loadAudioData(arrayBuffer, name) {
   $("progressBar").style.width = "0%";
   $("sourceInfo").textContent =
     `已載入：${name}（${formatDuration(audioBuffer.duration)}，${audioBuffer.numberOfChannels} 聲道）`;
-  for (const id of ["playOriginalBtn", "playTransformedBtn", "downloadBtn"]) $(id).disabled = false;
+  $("editor-trimStart").value = 0;
+  $("editor-trimEnd").value = 100;
+  for (const id of ["playOriginalBtn", "playTransformedBtn", "downloadBtn", "batchBtn"]) $(id).disabled = false;
+  updateTrimLabels();
   setPlaybackStatus("載入完成，選好聲音後按「播放變聲」。");
 }
 
@@ -345,11 +889,16 @@ function drawWaveform(progress = 0) {
   const bars = peaks ? peaks.length : 90;
   const barWidth = width / bars;
   const mid = height / 2;
+  const trim = peaks ? getTrimFractions() : { start: 0, end: 1 };
+  const playhead = trim.start + Math.min(1, progress) * (trim.end - trim.start);
   for (let i = 0; i < bars; i++) {
     const level = peaks ? peaks[i] : 0.08 + 0.05 * Math.sin(i * 0.55);
     const h = Math.max(3, level * (height - 14));
-    const played = peaks && i / bars <= progress;
-    g.fillStyle = played ? "#22d3ee" : "rgba(167,165,201,0.55)";
+    const frac = i / bars;
+    const inSelection = frac >= trim.start && frac <= trim.end;
+    const played = peaks && inSelection && frac <= playhead && progress > 0;
+    g.fillStyle = played ? "#22d3ee"
+      : inSelection ? "rgba(167,165,201,0.55)" : "rgba(167,165,201,0.18)";
     const x = i * barWidth + barWidth * 0.22;
     const w = Math.max(1.5, barWidth * 0.56);
     g.beginPath();
@@ -402,14 +951,16 @@ $("recordBtn").addEventListener("click", async () => {
     mediaRecorder.stop();
     return;
   }
+  if (liveState) {
+    setPlaybackStatus("即時監聽中無法錄音，請先停止監聽。");
+    return;
+  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     setPlaybackStatus("這個瀏覽器不支援錄音，請改用上傳音檔。");
     return;
   }
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    });
+    mediaStream = await navigator.mediaDevices.getUserMedia(micConstraints(false));
   } catch (_) {
     setPlaybackStatus("無法使用麥克風：請允許麥克風權限，並確認是在 HTTPS 網站上開啟。");
     return;
@@ -426,6 +977,8 @@ $("recordBtn").addEventListener("click", async () => {
   mediaRecorder.start(250);
 
   stopPlayback();
+  $("monitorBtn").disabled = true;
+  refreshDevices();
   recordStartedAt = Date.now();
   $("recordBtn").classList.add("recording");
   $("recordLabel").textContent = "停止錄音";
@@ -438,11 +991,15 @@ $("recordBtn").addEventListener("click", async () => {
   startLevelMeter(mediaStream);
 });
 
+let levelNodes = null;
 function startLevelMeter(stream) {
+  stopLevelMeter();
   const ctx = getAudioContext();
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 512;
-  ctx.createMediaStreamSource(stream).connect(analyser);
+  const source = ctx.createMediaStreamSource(stream);
+  source.connect(analyser);
+  levelNodes = { source, analyser };
   const data = new Uint8Array(analyser.fftSize);
   const tick = () => {
     analyser.getByteTimeDomainData(data);
@@ -454,10 +1011,19 @@ function startLevelMeter(stream) {
   tick();
 }
 
-async function onRecordingStop() {
-  clearInterval(recordTimerId);
+function stopLevelMeter() {
   cancelAnimationFrame(levelRafId);
   $("levelBar").style.width = "0%";
+  if (levelNodes) {
+    try { levelNodes.source.disconnect(); } catch (_) {}
+    levelNodes = null;
+  }
+}
+
+async function onRecordingStop() {
+  clearInterval(recordTimerId);
+  stopLevelMeter();
+  $("monitorBtn").disabled = false;
   $("recordBtn").classList.remove("recording");
   $("recordLabel").textContent = "開始錄音";
   $("recordTimer").textContent = "00:00";
@@ -490,14 +1056,16 @@ function stopPlayback() {
   $("stopBtn").disabled = true;
 }
 
-function playWithSettings(settings, label) {
+function playWithSettings(settings, label, editorOptions) {
   if (!audioBuffer) return;
   stopPlayback();
   const ctx = getAudioContext();
-  const graph = buildVoiceGraph(ctx, audioBuffer, settings, ctx.destination);
+  const graph = buildVoiceGraph(
+    ctx, audioBuffer, settings, ctx.destination,
+    editorOptions || getEditorOptions());
   currentGraph = graph;
-  const startedAt = ctx.currentTime;
-  graph.start();
+  const startedAt = ctx.currentTime + 0.03;
+  graph.start(startedAt);
   $("stopBtn").disabled = false;
   setPlaybackStatus(`播放${label}中…`);
 
@@ -519,7 +1087,7 @@ function playWithSettings(settings, label) {
 }
 
 $("playOriginalBtn").addEventListener("click", () =>
-  playWithSettings({ pitch: 0, speed: 1, echo: 0, reverb: 0, robot: 0, distortion: 0, tone: "natural", ringFreq: 35 }, "原聲"));
+  playWithSettings({ ...DEFAULT_SETTINGS }, "原聲", getEditorOptions(false)));
 $("playTransformedBtn").addEventListener("click", () =>
   playWithSettings(readSettings(), "變聲"));
 $("stopBtn").addEventListener("click", () => {
@@ -530,27 +1098,38 @@ $("stopBtn").addEventListener("click", () => {
   setPlaybackStatus("已停止。");
 });
 
-/* ---------------- 下載 WAV ---------------- */
+/* ---------------- 匯出：WAV 格式選項與批次 ZIP ---------------- */
 
-function encodeWav(buffer) {
+function downloadBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function encodeWav(buffer, bitDepth = 16) {
   const channels = Math.min(2, buffer.numberOfChannels);
-  const length = buffer.length * channels;
-  const bytes = new DataView(new ArrayBuffer(44 + length * 2));
+  const bytesPerSample = bitDepth / 8;
+  const dataSize = buffer.length * channels * bytesPerSample;
+  const bytes = new DataView(new ArrayBuffer(44 + dataSize));
   const writeString = (offset, str) => {
     for (let i = 0; i < str.length; i++) bytes.setUint8(offset + i, str.charCodeAt(i));
   };
   writeString(0, "RIFF");
-  bytes.setUint32(4, 36 + length * 2, true);
+  bytes.setUint32(4, 36 + dataSize, true);
   writeString(8, "WAVEfmt ");
   bytes.setUint32(16, 16, true);
-  bytes.setUint16(20, 1, true);                       // PCM
+  bytes.setUint16(20, bitDepth === 32 ? 3 : 1, true);   // 3 = IEEE float, 1 = PCM
   bytes.setUint16(22, channels, true);
   bytes.setUint32(24, buffer.sampleRate, true);
-  bytes.setUint32(28, buffer.sampleRate * channels * 2, true);
-  bytes.setUint16(32, channels * 2, true);
-  bytes.setUint16(34, 16, true);
+  bytes.setUint32(28, buffer.sampleRate * channels * bytesPerSample, true);
+  bytes.setUint16(32, channels * bytesPerSample, true);
+  bytes.setUint16(34, bitDepth, true);
   writeString(36, "data");
-  bytes.setUint32(40, length * 2, true);
+  bytes.setUint32(40, dataSize, true);
 
   const channelData = [];
   for (let ch = 0; ch < channels; ch++) channelData.push(buffer.getChannelData(ch));
@@ -558,11 +1137,50 @@ function encodeWav(buffer) {
   for (let i = 0; i < buffer.length; i++) {
     for (let ch = 0; ch < channels; ch++) {
       const sample = Math.max(-1, Math.min(1, channelData[ch][i]));
-      bytes.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-      offset += 2;
+      if (bitDepth === 32) {
+        bytes.setFloat32(offset, sample, true);
+      } else if (bitDepth === 24) {
+        const v = Math.round(sample * 0x7fffff);
+        bytes.setUint8(offset, v & 0xff);
+        bytes.setUint8(offset + 1, (v >> 8) & 0xff);
+        bytes.setUint8(offset + 2, (v >> 16) & 0xff);
+      } else {
+        bytes.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+      }
+      offset += bytesPerSample;
     }
   }
   return new Blob([bytes.buffer], { type: "audio/wav" });
+}
+
+function exportOptions() {
+  return {
+    sampleRate: Number($("exportSampleRate").value) || 44100,
+    bitDepth: Number($("exportBitDepth").value) || 16,
+    channels: Number($("exportChannels").value) || 2,
+  };
+}
+
+async function renderOffline(settings) {
+  const { sampleRate, channels } = exportOptions();
+  const editor = getEditorOptions();
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  const rate = Math.pow(2, s.pitch / 12) * s.speed;
+  const selected = editor.trimEnd - editor.trimStart;
+  const frames = Math.ceil((selected / rate + effectTailSeconds(s)) * sampleRate);
+  const offline = new OfflineAudioContext(channels, frames, sampleRate);
+  const graph = buildVoiceGraph(offline, audioBuffer, s, offline.destination, editor);
+  graph.start(0);
+  return offline.startRendering();
+}
+
+function activePresetName() {
+  const builtin = PRESETS.find((p) => p.id === activePresetId);
+  if (builtin) return builtin.name;
+  if (activePresetId && activePresetId.startsWith("custom:")) {
+    return activePresetId.slice("custom:".length);
+  }
+  return "自訂";
 }
 
 $("downloadBtn").addEventListener("click", async () => {
@@ -571,32 +1189,112 @@ $("downloadBtn").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "處理中…";
   try {
-    const settings = readSettings();
-    const sampleRate = 44100;
-    const rate = Math.pow(2, settings.pitch / 12) * settings.speed;
-    const tail = Math.max(settings.echo > 0 ? 1.4 : 0, settings.reverb > 0 ? 2.1 : 0);
-    const frames = Math.ceil((audioBuffer.duration / rate + tail) * sampleRate);
-    const offline = new OfflineAudioContext(2, frames, sampleRate);
-    const graph = buildVoiceGraph(offline, audioBuffer, settings, offline.destination);
-    graph.start(0);
-    const rendered = await offline.startRendering();
-    const blob = encodeWav(rendered);
-
-    const presetName = (PRESETS.find((p) => p.id === activePresetId) || {}).name || "自訂";
+    const rendered = await renderOffline(readSettings());
+    const blob = encodeWav(rendered, exportOptions().bitDepth);
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `solov-voice-${presetName}-${stamp}.wav`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    downloadBlob(blob, `solov-voice-${activePresetName()}-${stamp}.wav`);
     setPlaybackStatus("WAV 已產生並開始下載。");
   } catch (_) {
     setPlaybackStatus("產生 WAV 時發生錯誤，請再試一次。");
   } finally {
     btn.disabled = false;
     btn.innerHTML = iconUse("download") + "下載 WAV";
+  }
+});
+
+/* ZIP（store 無壓縮）打包，不需外部函式庫 */
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+async function createZipBlob(files) {
+  const encoder = new TextEncoder();
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    const data = new Uint8Array(await file.blob.arrayBuffer());
+    const crc = crc32(data);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true);          // UTF-8 檔名
+    local.setUint16(8, 0, true);               // store
+    local.setUint32(14, crc, true);
+    local.setUint32(18, data.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, nameBytes.length, true);
+    chunks.push(new Uint8Array(local.buffer), nameBytes, data);
+
+    const entry = new DataView(new ArrayBuffer(46));
+    entry.setUint32(0, 0x02014b50, true);
+    entry.setUint16(4, 20, true);
+    entry.setUint16(6, 20, true);
+    entry.setUint16(8, 0x0800, true);
+    entry.setUint32(16, crc, true);
+    entry.setUint32(20, data.length, true);
+    entry.setUint32(24, data.length, true);
+    entry.setUint16(28, nameBytes.length, true);
+    entry.setUint32(42, offset, true);
+    central.push(new Uint8Array(entry.buffer), nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  }
+  const centralSize = central.reduce((sum, c) => sum + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)],
+    { type: "application/zip" });
+}
+
+$("batchBtn").addEventListener("click", async () => {
+  if (!audioBuffer) return;
+  const editor = getEditorOptions();
+  const selected = editor.trimEnd - editor.trimStart;
+  if (selected > 180) {
+    setPlaybackStatus("選取範圍超過 3 分鐘，批次匯出檔案會太大，請先裁切短一點。");
+    return;
+  }
+  const btn = $("batchBtn");
+  btn.disabled = true;
+  $("downloadBtn").disabled = true;
+  try {
+    const files = [];
+    for (let i = 0; i < PRESETS.length; i++) {
+      const preset = PRESETS[i];
+      setPlaybackStatus(`批次匯出中…正在處理「${preset.name}」（${i + 1} / ${PRESETS.length}）`);
+      const rendered = await renderOffline({ ...DEFAULT_SETTINGS, ...preset });
+      files.push({
+        name: `${String(i + 1).padStart(2, "0")}-${preset.name}.wav`,
+        blob: encodeWav(rendered, exportOptions().bitDepth),
+      });
+    }
+    const zip = await createZipBlob(files);
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+    downloadBlob(zip, `solov-voice-全部預設-${stamp}.zip`);
+    setPlaybackStatus(`完成：${PRESETS.length} 種預設已打包成 ZIP 開始下載。`);
+  } catch (_) {
+    setPlaybackStatus("批次匯出時發生錯誤，請再試一次。");
+  } finally {
+    btn.disabled = false;
+    $("downloadBtn").disabled = false;
   }
 });
 
@@ -627,7 +1325,17 @@ function populateVoices() {
     if (lang.startsWith("en")) return 3;
     return 4;
   };
-  const sorted = [...voices].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const langFilter = $("voiceLangFilter").value;
+  const matchesFilter = (v) => {
+    const lang = (v.lang || "").toLowerCase();
+    if (langFilter === "zh") return lang.startsWith("zh");
+    if (langFilter === "en") return lang.startsWith("en");
+    if (langFilter === "other") return !lang.startsWith("zh") && !lang.startsWith("en");
+    return true;
+  };
+  const sorted = [...voices]
+    .filter(matchesFilter)
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   select.innerHTML = "";
   for (const voice of sorted) {
     const option = document.createElement("option");
@@ -636,9 +1344,10 @@ function populateVoices() {
     select.appendChild(option);
   }
   if (sorted.some((v) => v.voiceURI === previous)) select.value = previous;
-  $("voiceCount").textContent = voices.length ? `· 共 ${voices.length} 種` : "";
-  if (!voices.length) {
-    select.innerHTML = '<option value="">（此裝置沒有可用語音）</option>';
+  $("voiceCount").textContent = voices.length
+    ? `· ${sorted.length} / ${voices.length} 種` : "";
+  if (!sorted.length) {
+    select.innerHTML = '<option value="">（這個語言沒有可用語音）</option>';
   }
 }
 
@@ -651,6 +1360,7 @@ if (synth) {
   setTtsStatus("這個瀏覽器不支援文字轉語音，請換 Chrome、Edge 或 Safari 試試。");
 }
 
+$("voiceLangFilter").addEventListener("change", populateVoices);
 $("voiceSelect").addEventListener("change", () => {
   try { localStorage.setItem("solov-tts-voice", $("voiceSelect").value); } catch (_) {}
 });
@@ -663,14 +1373,38 @@ const TTS_SLIDERS = [
 function refreshTtsLabels() {
   for (const { id, label, format } of TTS_SLIDERS) $(label).textContent = format($(id).value);
 }
-for (const { id } of TTS_SLIDERS) $(id).addEventListener("input", refreshTtsLabels);
+for (const { id } of TTS_SLIDERS) {
+  $(id).addEventListener("input", () => { refreshTtsLabels(); updateCharCount(); });
+}
+
+function estimateSpeechSeconds(text, rate) {
+  const cjk = (text.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) || []).length;
+  const other = text.replace(/[\u4e00-\u9fff\u3400-\u4dbf\s]/g, "").length;
+  // 中文約 260 字/分，其他文字約 850 字元/分（以語速 1.0 估計）
+  return (cjk / 260 + other / 850) * 60 / Math.max(0.1, rate);
+}
 
 function updateCharCount() {
-  $("charCount").textContent = `${$("ttsText").value.length} / 5000 字`;
+  const text = $("ttsText").value;
+  $("charCount").textContent = `${text.length} / 5000 字`;
+  const seconds = Math.round(estimateSpeechSeconds(text, Number($("ttsRate").value) || 1));
+  $("ttsEstimate").textContent = seconds >= 60
+    ? `預估 ${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`
+    : `預估 ${seconds} 秒`;
 }
 $("ttsText").addEventListener("input", () => {
   updateCharCount();
   try { localStorage.setItem("solov-tts-text", $("ttsText").value); } catch (_) {}
+});
+$("insertPauseBtn").addEventListener("click", () => {
+  const textarea = $("ttsText");
+  const token = "〔停頓〕";
+  const start = textarea.selectionStart ?? textarea.value.length;
+  const end = textarea.selectionEnd ?? textarea.value.length;
+  textarea.value = textarea.value.slice(0, start) + token + textarea.value.slice(end);
+  textarea.focus();
+  textarea.selectionStart = textarea.selectionEnd = start + token.length;
+  updateCharCount();
 });
 $("clearTextBtn").addEventListener("click", () => {
   $("ttsText").value = "";
@@ -683,35 +1417,53 @@ document.querySelectorAll("[data-example]").forEach((chip) =>
     updateCharCount();
   }));
 
-/* 長文切段，避免部分瀏覽器朗讀到一半中斷 */
+/* 長文切段，避免部分瀏覽器朗讀到一半中斷；〔停頓〕標記會變成停頓段 */
 function splitIntoChunks(text) {
-  const sentences = text.match(/[^。！？!?；;\n]+[。！？!?；;]?/g) || [text];
   const chunks = [];
-  let current = "";
-  for (const sentence of sentences) {
-    const piece = sentence.trim();
-    if (!piece) continue;
-    if (current && (current + piece).length > 160) {
-      chunks.push(current);
-      current = piece;
-    } else {
+  const parts = text.split("〔停頓〕");
+  parts.forEach((part, partIndex) => {
+    if (partIndex > 0) chunks.push({ type: "pause", seconds: 0.9 });
+    const sentences = part.match(/[^。！？!?；;\n]+[。！？!?；;]?/g) || [];
+    let current = "";
+    const flush = () => {
+      if (current.trim()) chunks.push({ type: "text", text: current.trim() });
+      current = "";
+    };
+    for (const sentence of sentences) {
+      const piece = sentence.trim();
+      if (!piece) continue;
+      if (current && (current + piece).length > 160) flush();
       current += piece;
+      while (current.length > 220) {
+        chunks.push({ type: "text", text: current.slice(0, 220) });
+        current = current.slice(220);
+      }
     }
-    while (current.length > 220) {
-      chunks.push(current.slice(0, 220));
-      current = current.slice(220);
-    }
-  }
-  if (current) chunks.push(current);
+    flush();
+  });
   return chunks;
 }
+
+let ttsPauseTimer = null;
 
 function speakNextChunk() {
   if (ttsStopping || ttsIndex >= ttsChunks.length) {
     finishSpeaking(ttsStopping ? "已停止朗讀。" : "朗讀完成。");
     return;
   }
-  const utterance = new SpeechSynthesisUtterance(ttsChunks[ttsIndex]);
+  const chunk = ttsChunks[ttsIndex];
+  const textTotal = ttsChunks.filter((c) => c.type === "text").length;
+  const textDone = ttsChunks.slice(0, ttsIndex).filter((c) => c.type === "text").length;
+  if (chunk.type === "pause") {
+    $("nowReading").hidden = false;
+    $("nowReading").textContent = "（停頓）";
+    setTtsStatus(`停頓中…已朗讀 ${textDone} / ${textTotal} 段`);
+    ttsPauseTimer = setTimeout(() => { ttsIndex++; speakNextChunk(); }, chunk.seconds * 1000);
+    return;
+  }
+  $("nowReading").hidden = false;
+  $("nowReading").textContent = chunk.text;
+  const utterance = new SpeechSynthesisUtterance(chunk.text);
   const voice = voices.find((v) => v.voiceURI === $("voiceSelect").value);
   if (voice) {
     utterance.voice = voice;
@@ -726,11 +1478,13 @@ function speakNextChunk() {
     ttsIndex++;
     speakNextChunk();
   };
-  setTtsStatus(`朗讀中…第 ${ttsIndex + 1} / ${ttsChunks.length} 段`);
+  setTtsStatus(`朗讀中…第 ${textDone + 1} / ${textTotal} 段`);
   synth.speak(utterance);
 }
 
 function finishSpeaking(message) {
+  clearTimeout(ttsPauseTimer);
+  $("nowReading").hidden = true;
   ttsSpeaking = false;
   ttsPaused = false;
   ttsStopping = false;
@@ -784,8 +1538,107 @@ $("stopTtsBtn").addEventListener("click", () => {
   finishSpeaking("已停止朗讀。");
 });
 
+/* ---------------- 文稿庫 ---------------- */
+
+function loadScripts() {
+  try {
+    const list = JSON.parse(localStorage.getItem("solov-scripts") || "[]");
+    return Array.isArray(list) ? list.filter((s) => s && s.text) : [];
+  } catch (_) { return []; }
+}
+let savedScripts = loadScripts();
+
+function renderScriptList() {
+  const select = $("scriptSelect");
+  select.innerHTML = "";
+  if (!savedScripts.length) {
+    select.innerHTML = '<option value="">（尚無儲存的文稿）</option>';
+    return;
+  }
+  savedScripts.forEach((script, i) => {
+    const option = document.createElement("option");
+    option.value = String(i);
+    const date = new Date(script.savedAt).toLocaleDateString("zh-TW");
+    option.textContent = `${script.title}（${date}，${script.text.length} 字）`;
+    select.appendChild(option);
+  });
+}
+
+$("saveScriptBtn").addEventListener("click", () => {
+  const text = $("ttsText").value.trim();
+  if (!text) {
+    setTtsStatus("沒有文字可以儲存，先輸入文稿吧。");
+    return;
+  }
+  const title = text.replace(/\s+/g, " ").slice(0, 18) + (text.length > 18 ? "…" : "");
+  savedScripts.unshift({ title, text, savedAt: Date.now() });
+  savedScripts = savedScripts.slice(0, 20);
+  try { localStorage.setItem("solov-scripts", JSON.stringify(savedScripts)); } catch (_) {}
+  renderScriptList();
+  setTtsStatus(`已儲存文稿「${title}」（共 ${savedScripts.length} 篇）。`);
+});
+
+$("loadScriptBtn").addEventListener("click", () => {
+  const script = savedScripts[Number($("scriptSelect").value)];
+  if (!script) {
+    setTtsStatus("請先選擇一篇文稿。");
+    return;
+  }
+  $("ttsText").value = script.text;
+  updateCharCount();
+  setTtsStatus(`已載入文稿「${script.title}」。`);
+});
+
+$("deleteScriptBtn").addEventListener("click", () => {
+  const index = Number($("scriptSelect").value);
+  const script = savedScripts[index];
+  if (!script) {
+    setTtsStatus("請先選擇一篇文稿。");
+    return;
+  }
+  savedScripts.splice(index, 1);
+  try { localStorage.setItem("solov-scripts", JSON.stringify(savedScripts)); } catch (_) {}
+  renderScriptList();
+  setTtsStatus(`已刪除文稿「${script.title}」。`);
+});
+
+/* ---------------- 快捷鍵（變聲器分頁） ---------------- */
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const target = e.target;
+  if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
+  if ($("panelVoice").hidden) return;
+  const key = e.key.toLowerCase();
+  if (key === "r") $("recordBtn").click();
+  else if (key === "m") $("monitorBtn").click();
+  else if (key === "p" && !$("playTransformedBtn").disabled) $("playTransformedBtn").click();
+  else if (key === "s" && !$("stopBtn").disabled) $("stopBtn").click();
+  else if (key === "d" && !$("downloadBtn").disabled) $("downloadBtn").click();
+});
+
+/* ---------------- PWA：離線使用與安裝 ---------------- */
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $("installBtn").hidden = false;
+});
+$("installBtn").addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  $("installBtn").hidden = true;
+});
+
 /* ---------------- 初始化 ---------------- */
 restoreVoiceSettings();
+updateTrimLabels();
+refreshDevices();
+renderScriptList();
 refreshTtsLabels();
 try {
   const savedText = localStorage.getItem("solov-tts-text");
