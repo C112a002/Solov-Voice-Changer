@@ -41,6 +41,10 @@
 - 生成結果可播放、下載（MP3／WAV／Opus）、送回變聲器再加工，並保留本次生成紀錄
 - 注意：請求由瀏覽器直連服務商，若服務商不允許跨域（CORS）會被擋下，需改用支援 CORS 的代理或自架相容伺服器；AI 生成依服務商條款計費
 
+### Windows x64 桌面版
+- 網站右上角「安裝 App」可下載 **Windows x64 安裝版**（`Solov-Voice-Changer-Setup-x64.exe`）或**免安裝版**（`Solov-Voice-Changer-Portable-x64.exe`），發布於 [Releases](https://github.com/C112a002/Solov-Voice-Changer/releases/latest)
+- 以 Electron 打包（`desktop/`），GitHub Actions 在 Windows runner 編譯；未簽章，SmartScreen 提醒點「其他資訊 → 仍要執行」
+
 ### PWA
 - 可安裝到主畫面（支援的瀏覽器會出現「安裝 App」按鈕）
 - Service Worker 快取核心檔案，離線也能開啟使用

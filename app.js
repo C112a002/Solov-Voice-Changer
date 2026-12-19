@@ -2401,14 +2401,32 @@ let installPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   installPrompt = e;
-  $("installBtn").hidden = false;
 });
-$("installBtn").addEventListener("click", async () => {
-  if (!installPrompt) return;
-  installPrompt.prompt();
-  await installPrompt.userChoice;
-  installPrompt = null;
-  $("installBtn").hidden = true;
+$("installBtn").addEventListener("click", () => {
+  const dialog = $("installDialog");
+  if (!installPrompt) {
+    const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    $("installPwaHint").textContent = isIos
+      ? "在 Safari 點分享按鈕，再選「加入主畫面」"
+      : "若瀏覽器支援，會跳出安裝提示；也可以直接下載上方 Windows 版";
+  }
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+});
+$("installDialogClose").addEventListener("click", () => $("installDialog").close());
+$("installDialog").addEventListener("click", (e) => {
+  if (e.target === $("installDialog")) $("installDialog").close();
+});
+$("installPwaBtn").addEventListener("click", async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    $("installDialog").close();
+  } else {
+    $("installPwaHint").textContent =
+      "這個瀏覽器目前沒有提供安裝提示，請用瀏覽器選單的「安裝應用程式／加入主畫面」，或下載上方 Windows 版。";
+  }
 });
 
 /* ---------------- 初始化 ---------------- */

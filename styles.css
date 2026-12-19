@@ -267,3 +267,26 @@ select:disabled { opacity: 0.38; cursor: not-allowed; }
 }
 .ai-history-item .btn-small { margin-top: 0; flex: none; }
 @media (max-width: 640px) { .tab { font-size: 15px; padding: 12px 4px; gap: 6px; } }
+
+/* ===== 安裝 App 對話框 ===== */
+.install-dialog {
+  border: 1px solid var(--card-border); border-radius: 20px; padding: 22px;
+  background: #1d1a2e; color: var(--text); width: min(480px, calc(100vw - 32px));
+  box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+}
+.install-dialog::backdrop { background: rgba(8,6,18,0.66); backdrop-filter: blur(3px); }
+.install-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.install-dialog-head h2 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 9px; }
+.install-dialog-head h2 .icon { color: var(--accent-2); }
+.install-option {
+  display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+  margin-top: 14px; padding: 15px 16px; border-radius: 14px; cursor: pointer;
+  border: 1px solid var(--card-border); background: rgba(255,255,255,0.04);
+  color: var(--text); text-decoration: none; font: inherit;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.install-option:hover { background: rgba(255,255,255,0.085); border-color: rgba(255,255,255,0.28); transform: translateY(-1px); }
+.install-option .icon { width: 28px; height: 28px; color: var(--accent-2); flex: none; }
+.install-option strong { display: block; font-size: 15.5px; }
+.install-option small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.install-dialog .hint { margin-top: 16px; }
