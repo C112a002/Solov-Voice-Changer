@@ -15,6 +15,7 @@ const iconUse = (name) => `<svg class="icon" aria-hidden="true"><use href="#icon
 const tabs = [
   { tab: $("tabVoice"), panel: $("panelVoice"), hash: "voice" },
   { tab: $("tabTts"), panel: $("panelTts"), hash: "tts" },
+  { tab: $("tabAi"), panel: $("panelAi"), hash: "ai" },
 ];
 function activateTab(index, updateHash = true) {
   tabs.forEach((t, i) => {
@@ -28,6 +29,7 @@ function activateTab(index, updateHash = true) {
 }
 tabs.forEach((t, i) => t.tab.addEventListener("click", () => activateTab(i)));
 if (location.hash === "#tts") activateTab(1, false);
+if (location.hash === "#ai") activateTab(2, false);
 
 /* =========================================================
    變聲器
@@ -1691,6 +1693,691 @@ $("deleteScriptBtn").addEventListener("click", () => {
   renderScriptList();
   setTtsStatus(`已刪除文稿「${script.title}」。`);
 });
+
+
+/* =========================================================
+   AI 聲音克隆（自訂 API 與模型）
+   請求由瀏覽器直接送到使用者設定的服務商，本站沒有伺服器，
+   不會收到 API Key、參考音檔或文字。
+   ========================================================= */
+
+const AI_PROVIDERS = {
+  elevenlabs: {
+    baseUrl: "https://api.elevenlabs.io",
+    model: "eleven_multilingual_v2",
+    models: ["eleven_multilingual_v2", "eleven_turbo_v2_5", "eleven_flash_v2_5", "eleven_v3"],
+    voices: [],
+    hint: "ElevenLabs：上傳參考音檔建立 Instant Voice Clone，取得 Voice ID 後生成。克隆功能需要付費方案。",
+  },
+  fish: {
+    baseUrl: "https://api.fish.audio",
+    model: "s2.1-pro",
+    models: ["s2.1-pro", "s2.1-pro-free", "s1"],
+    voices: [],
+    hint: "Fish Audio：可建立克隆聲音模型，或不建模型、直接用參考音檔＋逐字稿零樣本克隆生成。",
+  },
+  openai: {
+    baseUrl: "https://api.openai.com",
+    model: "gpt-4o-mini-tts",
+    models: ["gpt-4o-mini-tts", "tts-1", "tts-1-hd"],
+    voices: ["alloy", "ash", "ballad", "coral", "echo", "fable", "onyx", "nova", "sage", "shimmer", "verse", "marin", "cedar"],
+    hint: "OpenAI：使用內建聲音或你帳號的自訂 Voice ID（voice_ 開頭）生成；語氣指示只支援 gpt-4o-mini-tts。",
+  },
+  "openai-compatible": {
+    baseUrl: "https://your-server.example.com",
+    model: "your-model-name",
+    models: [],
+    voices: ["alloy"],
+    hint: "自訂 OpenAI 相容 API：呼叫 POST /v1/audio/speech，適用自架 TTS／克隆伺服器（例如 Kokoro、CosyVoice 相容閘道）。Voice ID 填你的伺服器認識的聲音名稱。",
+  },
+  custom: {
+    baseUrl: "https://your-server.example.com",
+    model: "your-model-name",
+    models: [],
+    voices: [],
+    hint: "完全自訂：用下方範本自訂路徑、Headers 與 Body，適用任何回傳音訊檔案的 API。",
+  },
+};
+
+let aiReference = null;        // { blob, name }
+let aiResult = null;           // { blob, url, format, text }
+let aiHistory = [];
+
+function readAiConfig() {
+  return {
+    provider: $("aiProvider").value,
+    baseUrl: $("aiBaseUrl").value.trim().replace(/\/+$/, ""),
+    apiKey: $("aiApiKey").value.trim(),
+    model: $("aiModel").value.trim(),
+    voiceId: $("aiVoiceId").value.trim(),
+    customPath: $("aiCustomPath").value.trim(),
+    customHeaders: $("aiCustomHeaders").value,
+    customBody: $("aiCustomBody").value,
+  };
+}
+
+function saveAiSettings() {
+  const config = readAiConfig();
+  const stored = { ...config, rememberKey: $("aiRememberKey").checked };
+  if (!stored.rememberKey) delete stored.apiKey;
+  try { localStorage.setItem("solov-ai-settings", JSON.stringify(stored)); } catch (_) {}
+}
+
+function restoreAiSettings() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("solov-ai-settings") || "null"); } catch (_) {}
+  if (saved && AI_PROVIDERS[saved.provider]) {
+    $("aiProvider").value = saved.provider;
+    $("aiBaseUrl").value = saved.baseUrl || "";
+    $("aiModel").value = saved.model || "";
+    $("aiVoiceId").value = saved.voiceId || "";
+    if (saved.customPath) $("aiCustomPath").value = saved.customPath;
+    if (saved.customHeaders) $("aiCustomHeaders").value = saved.customHeaders;
+    if (saved.customBody) $("aiCustomBody").value = saved.customBody;
+    $("aiRememberKey").checked = !!saved.rememberKey;
+    if (saved.rememberKey && saved.apiKey) $("aiApiKey").value = saved.apiKey;
+  } else {
+    applyAiProviderDefaults($("aiProvider").value);
+  }
+  updateAiProviderUI();
+}
+
+function applyAiProviderDefaults(provider) {
+  const preset = AI_PROVIDERS[provider];
+  if (!preset) return;
+  $("aiBaseUrl").value = preset.baseUrl;
+  $("aiModel").value = preset.model;
+}
+
+function updateAiProviderUI() {
+  const provider = $("aiProvider").value;
+  const preset = AI_PROVIDERS[provider];
+  $("aiProviderHint").textContent = preset ? preset.hint : "";
+  $("aiModelList").innerHTML = (preset ? preset.models : [])
+    .map((m) => `<option value="${m}"></option>`).join("");
+  $("aiVoiceList").innerHTML = (preset ? preset.voices : [])
+    .map((v) => `<option value="${v}"></option>`).join("");
+  if (provider === "custom") $("aiCustomPanel").open = true;
+}
+
+$("aiProvider").addEventListener("change", () => {
+  applyAiProviderDefaults($("aiProvider").value);
+  updateAiProviderUI();
+  saveAiSettings();
+  setAiConfigStatus("已切換服務商並填入預設 Base URL 與模型，可再自行修改。");
+});
+for (const id of ["aiBaseUrl", "aiApiKey", "aiModel", "aiVoiceId",
+                  "aiCustomPath", "aiCustomHeaders", "aiCustomBody"]) {
+  $(id).addEventListener("input", saveAiSettings);
+}
+$("aiRememberKey").addEventListener("change", saveAiSettings);
+
+function setAiConfigStatus(text) { $("aiConfigStatus").textContent = text; }
+function setAiCloneStatus(text) { $("aiCloneStatus").textContent = text; }
+function setAiStatus(text) { $("aiStatus").textContent = text; }
+
+/* ---------- URL 與範本 ---------- */
+
+function joinApiUrl(baseUrl, path) {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = (baseUrl || "").replace(/\/+$/, "");
+  let suffix = path.startsWith("/") ? path : "/" + path;
+  if (base.endsWith("/v1") && suffix.startsWith("/v1/")) suffix = suffix.slice(3);
+  return base + suffix;
+}
+
+function fillTemplate(template, vars) {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+    const value = vars[key];
+    if (value == null) return "";
+    if (typeof value === "number") return String(value);
+    return JSON.stringify(String(value)).slice(1, -1);
+  });
+}
+
+function validateAiConfig(config, { needModel = true } = {}) {
+  if (!config.baseUrl) throw new Error("請先填 API Base URL。");
+  let url;
+  try { url = new URL(config.baseUrl); } catch (_) {
+    throw new Error("API Base URL 格式不正確，請填完整網址，例如 https://api.example.com");
+  }
+  if (!["https:", "http:"].includes(url.protocol)) {
+    throw new Error("API Base URL 必須是 http 或 https。");
+  }
+  if (needModel && !config.model && config.provider !== "fish") {
+    throw new Error("請填模型名稱（Model）。");
+  }
+  return url;
+}
+
+function aiAuthHeaders(config) {
+  if (!config.apiKey) return {};
+  if (config.provider === "elevenlabs") return { "xi-api-key": config.apiKey };
+  return { Authorization: `Bearer ${config.apiKey}` };
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 120000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("請求逾時，服務商沒有在時間內回應。");
+    }
+    throw new Error(
+      "連不上 API（可能是網路問題，或服務商不允許瀏覽器跨域 CORS）。" +
+      "若是 CORS，請改用支援跨域的代理或自架 OpenAI 相容伺服器。");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function throwIfApiError(response) {
+  if (response.ok) return;
+  let detail = "";
+  try {
+    const text = await response.text();
+    try {
+      const json = JSON.parse(text);
+      detail = json.detail?.message || json.detail || json.error?.message ||
+               json.message || json.error || text;
+      if (typeof detail !== "string") detail = JSON.stringify(detail);
+    } catch (_) { detail = text; }
+  } catch (_) {}
+  throw new Error(`API 回傳 ${response.status}${detail ? "：" + String(detail).slice(0, 300) : ""}`);
+}
+
+/* ---------- MessagePack（Fish Audio 零樣本克隆需要） ---------- */
+
+function msgpackEncode(value) {
+  const chunks = [];
+  const encoder = new TextEncoder();
+  const push = (bytes) => chunks.push(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+  const encode = (v) => {
+    if (v === null || v === undefined) { push([0xc0]); return; }
+    if (v === true) { push([0xc3]); return; }
+    if (v === false) { push([0xc2]); return; }
+    if (typeof v === "number") {
+      if (Number.isInteger(v) && v >= 0 && v < 128) { push([v]); return; }
+      if (Number.isInteger(v) && v >= -32 && v < 0) { push([0x100 + v]); return; }
+      if (Number.isInteger(v) && v >= 0 && v <= 0xffffffff) {
+        if (v < 256) { push([0xcc, v]); return; }
+        const buf = new DataView(new ArrayBuffer(v < 65536 ? 3 : 5));
+        if (v < 65536) { buf.setUint8(0, 0xcd); buf.setUint16(1, v, false); }
+        else { buf.setUint8(0, 0xce); buf.setUint32(1, v, false); }
+        push(new Uint8Array(buf.buffer));
+        return;
+      }
+      if (Number.isInteger(v) && v >= -128 && v < 0) { push([0xd0, v & 0xff]); return; }
+      const buf = new DataView(new ArrayBuffer(9));
+      buf.setUint8(0, 0xcb);
+      buf.setFloat64(1, v, false);
+      push(new Uint8Array(buf.buffer));
+      return;
+    }
+    if (typeof v === "string") {
+      const bytes = encoder.encode(v);
+      if (bytes.length < 32) push([0xa0 | bytes.length]);
+      else if (bytes.length < 256) push([0xd9, bytes.length]);
+      else {
+        const head = new DataView(new ArrayBuffer(3));
+        head.setUint8(0, 0xda); head.setUint16(1, bytes.length, false);
+        push(new Uint8Array(head.buffer));
+      }
+      push(bytes);
+      return;
+    }
+    if (v instanceof Uint8Array) {
+      const head = new DataView(new ArrayBuffer(5));
+      head.setUint8(0, 0xc6); head.setUint32(1, v.length, false);
+      push(new Uint8Array(head.buffer));
+      push(v);
+      return;
+    }
+    if (Array.isArray(v)) {
+      if (v.length < 16) push([0x90 | v.length]);
+      else {
+        const head = new DataView(new ArrayBuffer(3));
+        head.setUint8(0, 0xdc); head.setUint16(1, v.length, false);
+        push(new Uint8Array(head.buffer));
+      }
+      v.forEach(encode);
+      return;
+    }
+    const keys = Object.keys(v);
+    if (keys.length < 16) push([0x80 | keys.length]);
+    else {
+      const head = new DataView(new ArrayBuffer(3));
+      head.setUint8(0, 0xde); head.setUint16(1, keys.length, false);
+      push(new Uint8Array(head.buffer));
+    }
+    for (const key of keys) { encode(key); encode(v[key]); }
+  };
+  encode(value);
+  const total = chunks.reduce((sum, c) => sum + c.length, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.length; }
+  return out;
+}
+
+/* PCM16 原始資料包裝成 WAV（ElevenLabs wav 輸出用） */
+function wrapPcm16Wav(arrayBuffer, sampleRate, channels = 1) {
+  const dataSize = arrayBuffer.byteLength;
+  const header = new DataView(new ArrayBuffer(44));
+  const writeString = (offset, str) => {
+    for (let i = 0; i < str.length; i++) header.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeString(0, "RIFF");
+  header.setUint32(4, 36 + dataSize, true);
+  writeString(8, "WAVEfmt ");
+  header.setUint32(16, 16, true);
+  header.setUint16(20, 1, true);
+  header.setUint16(22, channels, true);
+  header.setUint32(24, sampleRate, true);
+  header.setUint32(28, sampleRate * channels * 2, true);
+  header.setUint16(32, channels * 2, true);
+  header.setUint16(34, 16, true);
+  writeString(36, "data");
+  header.setUint32(40, dataSize, true);
+  return new Blob([header.buffer, arrayBuffer], { type: "audio/wav" });
+}
+
+/* ---------- 建立生成請求（依服務商） ---------- */
+
+async function buildAiSpeechRequest(config, text, options, reference) {
+  const { format, speed, instructions, stability, similarity } = options;
+  const jsonHeaders = { "Content-Type": "application/json", ...aiAuthHeaders(config) };
+
+  if (config.provider === "elevenlabs") {
+    if (!config.voiceId) throw new Error("ElevenLabs 需要 Voice ID：先在上方建立克隆聲音，或填入既有的 Voice ID。");
+    const outputFormat = format === "wav" ? "pcm_44100" : "mp3_44100_192";
+    return {
+      url: joinApiUrl(config.baseUrl,
+        `/v1/text-to-speech/${encodeURIComponent(config.voiceId)}?output_format=${outputFormat}`),
+      options: {
+        method: "POST",
+        headers: { ...jsonHeaders, Accept: "audio/mpeg" },
+        body: JSON.stringify({
+          text,
+          model_id: config.model,
+          voice_settings: {
+            stability, similarity_boost: similarity,
+            speed: Math.max(0.7, Math.min(1.2, speed)),
+          },
+        }),
+      },
+      responseKind: format === "wav" ? "pcm44100" : "audio",
+      ext: format === "opus" ? "mp3" : format,
+    };
+  }
+
+  if (config.provider === "fish") {
+    const headers = { ...aiAuthHeaders(config), model: config.model || "s2.1-pro" };
+    const fishFormat = format === "opus" ? "opus" : format;
+    if (config.voiceId) {
+      return {
+        url: joinApiUrl(config.baseUrl, "/v1/tts"),
+        options: {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text, reference_id: config.voiceId, format: fishFormat,
+            mp3_bitrate: 192, normalize: true, prosody: { speed },
+          }),
+        },
+        responseKind: "audio", ext: fishFormat,
+      };
+    }
+    if (reference && reference.blob) {
+      if (!reference.transcript) {
+        throw new Error("Fish Audio 零樣本克隆需要參考音檔的逐字稿，請填在上方欄位。");
+      }
+      const audioBytes = new Uint8Array(await reference.blob.arrayBuffer());
+      return {
+        url: joinApiUrl(config.baseUrl, "/v1/tts"),
+        options: {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/msgpack" },
+          body: msgpackEncode({
+            text, format: fishFormat, mp3_bitrate: 192, normalize: true,
+            prosody: { speed },
+            references: [{ audio: audioBytes, text: reference.transcript }],
+          }),
+        },
+        responseKind: "audio", ext: fishFormat,
+      };
+    }
+    throw new Error("Fish Audio 需要 Voice ID，或上傳參考音檔＋逐字稿做零樣本克隆。");
+  }
+
+  if (config.provider === "custom") {
+    const vars = {
+      text, model: config.model, voice: config.voiceId, format,
+      speed, instructions: instructions || "", apiKey: config.apiKey,
+    };
+    let headers;
+    try {
+      headers = JSON.parse(fillTemplate(config.customHeaders || "{}", vars));
+    } catch (_) {
+      throw new Error("Headers JSON 範本格式不正確，請檢查。");
+    }
+    const body = fillTemplate(config.customBody || "{}", vars);
+    try { JSON.parse(body); } catch (_) {
+      throw new Error("Body JSON 範本填入變數後不是有效 JSON，請檢查範本。");
+    }
+    return {
+      url: joinApiUrl(config.baseUrl, fillTemplate(config.customPath || "/", vars)),
+      options: { method: "POST", headers, body },
+      responseKind: "audio", ext: format,
+    };
+  }
+
+  // OpenAI 與 OpenAI 相容
+  const voice = config.voiceId || "alloy";
+  const body = {
+    model: config.model,
+    input: text,
+    voice: config.provider === "openai" && voice.startsWith("voice_") ? { id: voice } : voice,
+    response_format: format,
+    speed,
+  };
+  if (instructions && !config.model.startsWith("tts-1")) body.instructions = instructions;
+  return {
+    url: joinApiUrl(config.baseUrl, "/v1/audio/speech"),
+    options: { method: "POST", headers: jsonHeaders, body: JSON.stringify(body) },
+    responseKind: "audio", ext: format,
+  };
+}
+
+/* ---------- 測試連線與模型清單 ---------- */
+
+$("aiTestBtn").addEventListener("click", async () => {
+  const config = readAiConfig();
+  try {
+    validateAiConfig(config, { needModel: false });
+    setAiConfigStatus("連線測試中…");
+    let url;
+    if (config.provider === "elevenlabs") url = joinApiUrl(config.baseUrl, "/v1/voices");
+    else if (config.provider === "fish") url = joinApiUrl(config.baseUrl, "/model?page_size=1");
+    else if (config.provider === "custom") {
+      setAiConfigStatus("自訂範本模式無法自動測試，請直接生成一次短文字驗證。");
+      return;
+    } else url = joinApiUrl(config.baseUrl, "/v1/models");
+    const response = await fetchWithTimeout(url,
+      { method: "GET", headers: aiAuthHeaders(config) }, 30000);
+    await throwIfApiError(response);
+    setAiConfigStatus("連線成功，API 位址與金鑰可用。");
+  } catch (error) {
+    setAiConfigStatus(error.message);
+  }
+});
+
+$("aiModelsBtn").addEventListener("click", async () => {
+  const config = readAiConfig();
+  try {
+    validateAiConfig(config, { needModel: false });
+    if (config.provider === "fish") {
+      setAiConfigStatus("Fish Audio 模型以名稱指定（s2.1-pro 等），已列在模型欄位的建議清單。");
+      return;
+    }
+    if (config.provider === "custom") {
+      setAiConfigStatus("自訂範本模式請直接填模型名稱。");
+      return;
+    }
+    setAiConfigStatus("取得模型清單中…");
+    const path = config.provider === "elevenlabs" ? "/v1/models" : "/v1/models";
+    const response = await fetchWithTimeout(joinApiUrl(config.baseUrl, path),
+      { method: "GET", headers: aiAuthHeaders(config) }, 30000);
+    await throwIfApiError(response);
+    const data = await response.json();
+    const list = Array.isArray(data) ? data : (data.data || data.models || []);
+    const names = list.map((m) => m.model_id || m.id || m.name).filter(Boolean);
+    if (!names.length) throw new Error("服務商沒有回傳模型清單。");
+    $("aiModelList").innerHTML = names.map((m) => `<option value="${m}"></option>`).join("");
+    setAiConfigStatus(`已取得 ${names.length} 個模型，點模型欄位可以選擇。`);
+  } catch (error) {
+    setAiConfigStatus(error.message);
+  }
+});
+
+/* ---------- 設定匯出／匯入（不含金鑰） ---------- */
+
+$("aiExportConfigBtn").addEventListener("click", () => {
+  const { apiKey, ...config } = readAiConfig();
+  downloadBlob(new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }),
+    "solov-ai-config.json");
+  setAiConfigStatus("已匯出設定（不包含 API Key）。");
+});
+$("aiImportConfigBtn").addEventListener("click", () => $("aiImportConfigFile").click());
+$("aiImportConfigFile").addEventListener("change", async () => {
+  const file = $("aiImportConfigFile").files[0];
+  $("aiImportConfigFile").value = "";
+  if (!file) return;
+  try {
+    const config = JSON.parse(await file.text());
+    if (AI_PROVIDERS[config.provider]) $("aiProvider").value = config.provider;
+    if (config.baseUrl) $("aiBaseUrl").value = config.baseUrl;
+    if (config.model) $("aiModel").value = config.model;
+    if (config.voiceId) $("aiVoiceId").value = config.voiceId;
+    if (config.customPath) $("aiCustomPath").value = config.customPath;
+    if (config.customHeaders) $("aiCustomHeaders").value = config.customHeaders;
+    if (config.customBody) $("aiCustomBody").value = config.customBody;
+    updateAiProviderUI();
+    saveAiSettings();
+    setAiConfigStatus("已匯入設定，請再填入你的 API Key。");
+  } catch (_) {
+    setAiConfigStatus("匯入失敗：不是有效的設定 JSON。");
+  }
+});
+
+/* ---------- 參考音檔 ---------- */
+
+function setAiReference(blob, name) {
+  aiReference = { blob, name };
+  $("aiReferenceInfo").textContent =
+    `參考音檔：${name}（${(blob.size / 1024).toFixed(0)} KB）`;
+  const audio = $("aiReferenceAudio");
+  audio.src = URL.createObjectURL(blob);
+  audio.hidden = false;
+}
+
+$("aiReferenceBtn").addEventListener("click", () => $("aiReferenceFile").click());
+$("aiReferenceFile").addEventListener("change", () => {
+  const file = $("aiReferenceFile").files[0];
+  $("aiReferenceFile").value = "";
+  if (file) setAiReference(file, file.name);
+});
+$("aiUseCurrentBtn").addEventListener("click", () => {
+  if (!audioBuffer) {
+    setAiCloneStatus("變聲器還沒有聲音，請先到變聲器分頁錄音或上傳音檔。");
+    return;
+  }
+  setAiReference(encodeWav(audioBuffer, 16), "變聲器目前的聲音.wav");
+  setAiCloneStatus("已使用變聲器目前的聲音作為參考音檔。");
+});
+
+/* ---------- 建立克隆聲音 ---------- */
+
+$("aiCloneBtn").addEventListener("click", async () => {
+  const config = readAiConfig();
+  const btn = $("aiCloneBtn");
+  try {
+    validateAiConfig(config, { needModel: false });
+    if (!["elevenlabs", "fish"].includes(config.provider)) {
+      throw new Error("目前服務商不支援在這裡建立克隆聲音：OpenAI 請填既有 Voice ID；自訂 API 請依你的伺服器方式建立後填 Voice ID。Fish Audio 也可以不建模型，直接用參考音檔生成。");
+    }
+    if (!aiReference) throw new Error("請先上傳參考音檔，或使用變聲器目前的聲音。");
+    if (!$("aiConsent").checked) throw new Error("請先勾選確認這是你的聲音或已取得授權。");
+    const name = $("aiCloneName").value.trim() || "我的克隆聲音";
+    btn.disabled = true;
+    setAiCloneStatus("上傳參考音檔並建立克隆聲音中…");
+
+    const form = new FormData();
+    let url;
+    if (config.provider === "elevenlabs") {
+      url = joinApiUrl(config.baseUrl, "/v1/voices/add");
+      form.append("name", name);
+      form.append("files", aiReference.blob, aiReference.name);
+    } else {
+      url = joinApiUrl(config.baseUrl, "/model");
+      form.append("type", "tts");
+      form.append("title", name);
+      form.append("visibility", "private");
+      form.append("voices", aiReference.blob, aiReference.name);
+    }
+    const response = await fetchWithTimeout(url, {
+      method: "POST",
+      headers: aiAuthHeaders(config),
+      body: form,
+    }, 180000);
+    await throwIfApiError(response);
+    const data = await response.json();
+    const voiceId = data.voice_id || data._id || data.id;
+    if (!voiceId) throw new Error("服務商沒有回傳 Voice ID，請到服務商後台確認是否建立成功。");
+    $("aiVoiceId").value = voiceId;
+    saveAiSettings();
+    setAiCloneStatus(
+      `克隆聲音「${name}」建立完成，Voice ID 已自動填入：${voiceId}` +
+      (data.state ? `（狀態：${data.state}，若還在訓練請稍等再生成）` : ""));
+  } catch (error) {
+    setAiCloneStatus(error.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ---------- 生成語音 ---------- */
+
+const AI_SLIDERS = [
+  { id: "aiSpeed", label: "val-aiSpeed", format: (v) => Number(v).toFixed(2) + "×" },
+  { id: "aiStability", label: "val-aiStability", format: (v) => Number(v).toFixed(2) },
+  { id: "aiSimilarity", label: "val-aiSimilarity", format: (v) => Number(v).toFixed(2) },
+];
+function refreshAiLabels() {
+  for (const { id, label, format } of AI_SLIDERS) $(label).textContent = format($(id).value);
+}
+for (const { id } of AI_SLIDERS) $(id).addEventListener("input", refreshAiLabels);
+
+function renderAiHistory() {
+  const container = $("aiHistory");
+  container.innerHTML = "";
+  if (!aiHistory.length) {
+    container.innerHTML = '<p class="hint">還沒有生成紀錄。</p>';
+    return;
+  }
+  aiHistory.forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "ai-history-item";
+    const label = document.createElement("span");
+    label.className = "ai-history-text";
+    label.textContent = `${item.time} · ${item.text}`;
+    label.title = item.text;
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "btn btn-ghost btn-small";
+    play.innerHTML = iconUse("play_arrow") + "播放";
+    play.addEventListener("click", () => {
+      const audio = $("aiResultAudio");
+      audio.src = item.url;
+      audio.hidden = false;
+      audio.play();
+      aiResult = item;
+      $("aiDownloadBtn").disabled = false;
+      $("aiSendToChangerBtn").disabled = false;
+    });
+    const download = document.createElement("button");
+    download.type = "button";
+    download.className = "btn btn-ghost btn-small";
+    download.innerHTML = iconUse("download") + item.ext.toUpperCase();
+    download.addEventListener("click", () =>
+      downloadBlob(item.blob, `solov-ai-voice-${index + 1}.${item.ext}`));
+    row.append(label, play, download);
+    container.appendChild(row);
+  });
+}
+
+$("aiGenerateBtn").addEventListener("click", async () => {
+  const config = readAiConfig();
+  const text = $("aiText").value.trim();
+  const btn = $("aiGenerateBtn");
+  try {
+    validateAiConfig(config);
+    if (!text) throw new Error("請輸入要朗讀的文字。");
+    if (config.provider === "fish" && !config.voiceId && aiReference && !$("aiConsent").checked) {
+      throw new Error("零樣本克隆前請先勾選確認這是你的聲音或已取得授權。");
+    }
+    btn.disabled = true;
+    setAiStatus("AI 生成語音中，請稍候…");
+    const request = await buildAiSpeechRequest(config, text, {
+      format: $("aiFormat").value,
+      speed: Number($("aiSpeed").value),
+      instructions: $("aiInstructions").value.trim(),
+      stability: Number($("aiStability").value),
+      similarity: Number($("aiSimilarity").value),
+    }, aiReference ? { blob: aiReference.blob, transcript: $("aiTranscript").value.trim() } : null);
+
+    const response = await fetchWithTimeout(request.url, request.options, 180000);
+    await throwIfApiError(response);
+    const contentType = response.headers.get("content-type") || "";
+    let blob;
+    if (request.responseKind === "pcm44100") {
+      blob = wrapPcm16Wav(await response.arrayBuffer(), 44100, 1);
+    } else {
+      blob = await response.blob();
+      if (contentType.includes("json") || contentType.includes("text")) {
+        const message = (await blob.text()).slice(0, 300);
+        throw new Error("API 沒有回傳音訊：" + message);
+      }
+    }
+    if (!blob.size) throw new Error("API 回傳了空的音訊。");
+
+    const item = {
+      blob,
+      url: URL.createObjectURL(blob),
+      ext: request.ext,
+      text,
+      time: new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }),
+    };
+    aiResult = item;
+    aiHistory.unshift(item);
+    aiHistory = aiHistory.slice(0, 10);
+    renderAiHistory();
+    const audio = $("aiResultAudio");
+    audio.src = item.url;
+    audio.hidden = false;
+    $("aiDownloadBtn").disabled = false;
+    $("aiSendToChangerBtn").disabled = false;
+    setAiStatus(`生成完成（${(blob.size / 1024).toFixed(0)} KB），按播放聽聽看。`);
+    audio.play().catch(() => {});
+  } catch (error) {
+    setAiStatus(error.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("aiDownloadBtn").addEventListener("click", () => {
+  if (!aiResult) return;
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  downloadBlob(aiResult.blob, `solov-ai-voice-${stamp}.${aiResult.ext}`);
+});
+
+$("aiSendToChangerBtn").addEventListener("click", async () => {
+  if (!aiResult) return;
+  try {
+    await loadAudioData(await aiResult.blob.arrayBuffer(), "AI 生成語音");
+    activateTab(0);
+    setPlaybackStatus("已載入 AI 生成語音，可以再用變聲器加工或匯出。");
+  } catch (_) {
+    setAiStatus("這個音訊格式無法載入變聲器，請改用 WAV 或 MP3 生成。");
+  }
+});
+
+restoreAiSettings();
+refreshAiLabels();
+renderAiHistory();
 
 /* ---------------- 快捷鍵（變聲器分頁） ---------------- */
 document.addEventListener("keydown", (e) => {

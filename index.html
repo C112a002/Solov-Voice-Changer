@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Solov Voice Changer — 在瀏覽器裡錄音變聲、下載 WAV，並把文字轉成語音。音檔不會上傳到伺服器。" />
+  <meta name="description" content="Solov Voice Changer — 錄音變聲、文字轉語音、AI 聲音克隆（自訂 API 與模型）。變聲在本機處理，AI 請求直連你設定的服務商。" />
   <meta name="theme-color" content="#0b0a1a" />
   <title>Solov Voice Changer｜變聲器 × 文字轉語音</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -61,6 +61,17 @@
       <symbol id="icon-speaker" viewBox="0 -960 960 960"><path d="M680-80H280q-33 0-56.5-23.5T200-160v-640q0-33 23.5-56.5T280-880h400q33 0 56.5 23.5T760-800v640q0 33-23.5 56.5T680-80Zm0-80v-640H280v640h400ZM536.5-623.5Q560-647 560-680t-23.5-56.5Q513-760 480-760t-56.5 23.5Q400-713 400-680t23.5 56.5Q447-600 480-600t56.5-23.5ZM593-247q47-47 47-113t-47-113q-47-47-113-47t-113 47q-47 47-47 113t47 113q47 47 113 47t113-47Zm-169.5-56.5Q400-327 400-360t23.5-56.5Q447-440 480-440t56.5 23.5Q560-393 560-360t-23.5 56.5Q513-280 480-280t-56.5-23.5ZM280-800v640-640Z"/></symbol>
       <symbol id="icon-close" viewBox="0 -960 960 960"><path d="M480-424 284-228q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536-480l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-424Z"/></symbol>
       <symbol id="icon-keyboard" viewBox="0 -960 960 960"><path d="M160-200q-33 0-56.5-23.5T80-280v-400q0-33 23.5-56.5T160-760h640q33 0 56.5 23.5T880-680v400q0 33-23.5 56.5T800-200H160Zm0-80h640v-400H160v400Zm200-40h240q17 0 28.5-11.5T640-360q0-17-11.5-28.5T600-400H360q-17 0-28.5 11.5T320-360q0 17 11.5 28.5T360-320Zm-200 40v-400 400Zm108.5-291.5Q280-583 280-600t-11.5-28.5Q257-640 240-640t-28.5 11.5Q200-617 200-600t11.5 28.5Q223-560 240-560t28.5-11.5Zm120 0Q400-583 400-600t-11.5-28.5Q377-640 360-640t-28.5 11.5Q320-617 320-600t11.5 28.5Q343-560 360-560t28.5-11.5Zm120 0Q520-583 520-600t-11.5-28.5Q497-640 480-640t-28.5 11.5Q440-617 440-600t11.5 28.5Q463-560 480-560t28.5-11.5Zm120 0Q640-583 640-600t-11.5-28.5Q617-640 600-640t-28.5 11.5Q560-617 560-600t11.5 28.5Q583-560 600-560t28.5-11.5Zm120 0Q760-583 760-600t-11.5-28.5Q737-640 720-640t-28.5 11.5Q680-617 680-600t11.5 28.5Q703-560 720-560t28.5-11.5Zm-480 120Q280-463 280-480t-11.5-28.5Q257-520 240-520t-28.5 11.5Q200-497 200-480t11.5 28.5Q223-440 240-440t28.5-11.5Zm120 0Q400-463 400-480t-11.5-28.5Q377-520 360-520t-28.5 11.5Q320-497 320-480t11.5 28.5Q343-440 360-440t28.5-11.5Zm120 0Q520-463 520-480t-11.5-28.5Q497-520 480-520t-28.5 11.5Q440-497 440-480t11.5 28.5Q463-440 480-440t28.5-11.5Zm120 0Q640-463 640-480t-11.5-28.5Q617-520 600-520t-28.5 11.5Q560-497 560-480t11.5 28.5Q583-440 600-440t28.5-11.5Zm120 0Q760-463 760-480t-11.5-28.5Q737-520 720-520t-28.5 11.5Q680-497 680-480t11.5 28.5Q703-440 720-440t28.5-11.5Z"/></symbol>
+      <symbol id="icon-record_voice_over" viewBox="0 -960 960 960"><path d="M920-600q0 69-24.5 131.5T829-355q-12 14-30 15t-32-13q-13-13-12-31t12-33q30-38 46.5-85t16.5-98q0-51-16.5-97T767-781q-12-15-12.5-33t12.5-32q13-14 31.5-13.5T829-845q42 51 66.5 113.5T920-600Zm-182 0q0 32-10 61.5T700-484q-11 15-29.5 15.5T638-482q-13-13-13.5-31.5T633-549q6-11 9.5-24t3.5-27q0-14-3.5-27t-9.5-25q-9-17-8.5-35t13.5-31q14-14 32.5-13.5T700-716q18 25 28 54.5t10 61.5ZM360-440q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM40-200v-32q0-33 17-62t47-44q51-26 115-44t141-18q77 0 141 18t115 44q30 15 47 44t17 62v32q0 33-23.5 56.5T600-120H120q-33 0-56.5-23.5T40-200Zm80 0h480v-32q0-11-5.5-20T580-266q-36-18-92.5-36T360-320q-71 0-127.5 18T140-266q-9 5-14.5 14t-5.5 20v32Zm296.5-343.5Q440-567 440-600t-23.5-56.5Q393-680 360-680t-56.5 23.5Q280-633 280-600t23.5 56.5Q327-520 360-520t56.5-23.5ZM360-600Zm0 400Z"/></symbol>
+      <symbol id="icon-api" viewBox="0 -960 960 960"><path d="m480-400-80-80 80-80 80 80-80 80Zm-85-235L295-735l128-128q12-12 27-18t30-6q15 0 30 6t27 18l128 128-100 100-85-85-85 85ZM225-295 97-423q-12-12-18-27t-6-30q0-15 6-30t18-27l128-128 100 100-85 85 85 85-100 100Zm510 0L635-395l85-85-85-85 100-100 128 128q12 12 18 27t6 30q0 15-6 30t-18 27L735-295ZM423-97 295-225l100-100 85 85 85-85 100 100L537-97q-12 12-27 18t-30 6q-15 0-30-6t-27-18Z"/></symbol>
+      <symbol id="icon-key" viewBox="0 -960 960 960"><path d="M223.5-423.5Q200-447 200-480t23.5-56.5Q247-560 280-560t56.5 23.5Q360-513 360-480t-23.5 56.5Q313-400 280-400t-56.5-23.5ZM280-240q-100 0-170-70T40-480q0-100 70-170t170-70q67 0 121.5 33t86.5 87h335q8 0 15.5 3t13.5 9l80 80q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L805-325q-5 5-12 8t-14 4q-7 1-14-1t-13-7l-52-39-57 43q-5 4-11 6t-12 2q-6 0-12.5-2t-11.5-6l-61-43h-47q-32 54-86.5 87T280-240Zm0-80q56 0 98.5-34t56.5-86h125l58 41v.5-.5l82-61 71 55 75-75h-.5.5l-40-40v-.5.5H435q-14-52-56.5-86T280-640q-66 0-113 47t-47 113q0 66 47 113t113 47Z"/></symbol>
+      <symbol id="icon-model_training" viewBox="0 -960 960 960"><path d="M440-220q0-23-15.5-45.5t-34.5-47q-19-24.5-34.5-51T340-420q0-58 41-99t99-41q58 0 99 41t41 99q0 30-15.5 56.5t-34.5 51q-19 24.5-34.5 47T520-220h-80Zm11.5 88.5Q440-143 440-160v-20h80v20q0 17-11.5 28.5T480-120q-17 0-28.5-11.5ZM720-240q-9-9-10.5-23t6.5-25q21-33 32.5-71.5T760-440q0-55-19.5-103.5T686-630q-11-13-11.5-28.5T686-686q12-12 29-12t28 12q45 48 71 111t26 135q0 54-15 103.5T783-245q-11 17-30 18t-33-13Zm-543-5q-27-42-42-91.5T120-440q0-150 105-255t255-105h8l-36-36q-11-11-11-28t11-28q11-11 28-11t28 11l104 104q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L508-628q-12 12-28 11.5T452-629q-12-12-12-28.5t12-28.5l34-34h-6q-116 0-198 82t-82 198q0 42 11.5 80.5T244-288q8 11 6.5 25T240-240q-14 14-33 13t-30-18Z"/></symbol>
+      <symbol id="icon-auto_awesome" viewBox="0 -960 960 960"><path d="m706-706-70-32q-6-3-8.5-8t-2.5-10q0-5 2.5-10t8.5-8l70-32 32-70q3-6 8-9t10-3q5 0 10 3t8 9l32 70 70 32q6 3 9 8t3 10q0 5-3 10t-9 8l-70 32-32 70q-3 6-8 8.5t-10 2.5q-5 0-10-2.5t-8-8.5l-32-70ZM260-380l-160-73q-9-4-13-11.5T83-480q0-8 4-15.5t13-11.5l160-73 73-160q4-9 11.5-13t15.5-4q8 0 15.5 4t11.5 13l73 160 160 73q9 4 13 11.5t4 15.5q0 8-4 15.5T620-453l-160 73-73 160q-4 9-11.5 13t-15.5 4q-8 0-15.5-4T333-220l-73-160Zm100 26 40-86 86-40-86-40-40-86-40 86-86 40 86 40 40 86Zm350 204-70-32q-6-3-9-8t-3-10q0-5 3-10t9-8l70-32 32-70q3-6 8-9t10-3q5 0 10 3t8 9l32 70 70 32q6 3 9 8t3 10q0 5-3 10t-9 8l-70 32-32 70q-3 6-8 9t-10 3q-5 0-10-3t-8-9l-32-70ZM360-480Z"/></symbol>
+      <symbol id="icon-verified_user" viewBox="0 -960 960 960"><path d="m438-452-56-56q-12-12-28-12t-28 12q-12 12-12 28.5t12 28.5l84 85q12 12 28 12t28-12l170-170q12-12 12-28.5T636-593q-12-12-28.5-12T579-593L438-452Zm29 367q-6-1-12-3-135-45-215-166.5T160-516v-189q0-25 14.5-45t37.5-29l240-90q14-5 28-5t28 5l240 90q23 9 37.5 29t14.5 45v189q0 140-80 261.5T505-88q-6 2-12 3t-13 1q-7 0-13-1Zm13-79q104-33 172-132t68-220v-189l-240-90-240 90v189q0 121 68 220t172 132Zm0-316Z"/></symbol>
+      <symbol id="icon-link" viewBox="0 -960 960 960"><path d="M280-280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h120q17 0 28.5 11.5T440-640q0 17-11.5 28.5T400-600H280q-50 0-85 35t-35 85q0 50 35 85t85 35h120q17 0 28.5 11.5T440-320q0 17-11.5 28.5T400-280H280Zm80-160q-17 0-28.5-11.5T320-480q0-17 11.5-28.5T360-520h240q17 0 28.5 11.5T640-480q0 17-11.5 28.5T600-440H360Zm200 160q-17 0-28.5-11.5T520-320q0-17 11.5-28.5T560-360h120q50 0 85-35t35-85q0-50-35-85t-85-35H560q-17 0-28.5-11.5T520-640q0-17 11.5-28.5T560-680h120q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H560Z"/></symbol>
+      <symbol id="icon-settings_suggest" viewBox="0 -960 960 960"><path d="m697-696-56-26q-12-5-12-18t12-18l56-26 26-56q5-12 18-12t18 12l26 56 56 26q12 5 12 18t-12 18l-56 26-26 56q-5 12-18 12t-18-12l-26-56Zm92 308-49-23q-6-3-6-9t6-9l49-23 23-49q3-6 9-6t9 6l23 49 49 23q6 3 6 9t-6 9l-49 23-23 49q-3 6-9 6t-9-6l-23-49ZM336-80q-15 0-26-10t-13-25l-8-59q-7-3-15-8t-13-10l-55 24q-14 6-28.5 1.5T155-185L91-297q-8-14-4.5-28.5T102-349l47-35v-32l-47-35q-12-9-15.5-23.5T91-503l64-112q8-14 22.5-18.5T206-632l55 24q5-5 13-10t15-8l8-59q2-15 13-25t26-10h130q15 0 26 10t13 25l8 59q7 3 15 8t13 10l55-24q14-6 28.5-1.5T647-615l64 112q8 14 4.5 28.5T700-451l-47 35v32l47 35q12 9 15.5 23.5T711-297l-64 112q-8 14-22.5 18.5T596-168l-55-24q-5 5-13 10t-15 8l-8 59q-2 15-13 25t-26 10H336Zm150-235q35-35 35-85t-35-85q-35-35-85-35t-85 35q-35 35-35 85t35 85q35 35 85 35t85-35ZM371-160h60l8-72q29-8 49.5-20.5T529-286l66 30 28-50-58-44q8-23 8-50t-8-50l58-44-28-50-66 30q-20-21-40.5-33.5T439-568l-8-72h-60l-8 72q-29 8-49.5 20.5T273-514l-66-30-28 50 58 44q-8 23-8.5 50t8.5 50l-58 44 28 50 66-30q20 21 40.5 33.5T363-232l8 72Zm30-240Z"/></symbol>
+      <symbol id="icon-cloud" viewBox="0 -960 960 960"><path d="M260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H260Zm0-80h480q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41Zm220-240Z"/></symbol>
+      <symbol id="icon-psychology" viewBox="0 -960 960 960"><path d="m434-410 4 32q1 8 6.5 13t13.5 5h44q8 0 13.5-5t6.5-13l4-32q8-3 14.5-7t11.5-9l30 13q7 3 14 1t11-9l22-38q4-7 2.5-14t-7.5-12l-26-19q2-8 2-16t-2-16l26-19q6-5 7.5-12t-2.5-14l-22-38q-4-7-11-9t-14 1l-30 13q-5-5-11.5-9t-14.5-7l-4-32q-1-8-6.5-13t-13.5-5h-44q-8 0-13.5 5t-6.5 13l-4 32q-8 3-14.5 7t-11.5 9l-30-13q-7-3-14-1t-11 9l-22 38q-4 7-2.5 14t7.5 12l26 19q-2 8-2 16t2 16l-26 19q-6 5-7.5 12t2.5 14l22 38q4 7 11 9t14-1l30-13q5 5 11.5 9t14.5 7Zm3.5-67.5Q420-495 420-520t17.5-42.5Q455-580 480-580t42.5 17.5Q540-545 540-520t-17.5 42.5Q505-460 480-460t-42.5-17.5ZM240-252q-57-52-88.5-121.5T120-520q0-150 105-255t255-105q125 0 221.5 73.5T827-615l52 205q5 19-7 34.5T840-360h-80v120q0 33-23.5 56.5T680-160h-80v40q0 17-11.5 28.5T560-80q-17 0-28.5-11.5T520-120v-80q0-17 11.5-28.5T560-240h120v-160q0-17 11.5-28.5T720-440h68l-38-155q-23-91-98-148t-172-57q-116 0-198 81t-82 197q0 60 24.5 114t69.5 96l26 24v168q0 17-11.5 28.5T280-80q-17 0-28.5-11.5T240-120v-132Zm254-188Z"/></symbol>
+      <symbol id="icon-sync_alt" viewBox="0 -960 960 960"><path d="m233-280 76 76q12 12 11.5 28T308-148q-12 11-28 11.5T252-148L108-292q-6-6-8.5-13T97-320q0-8 2.5-15t8.5-13l144-144q11-11 27.5-11t28.5 11q12 12 12 28.5T308-435l-75 75h567q17 0 28.5 11.5T840-320q0 17-11.5 28.5T800-280H233Zm494-320H160q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680h567l-76-76q-12-12-11.5-28t12.5-28q12-11 28-11.5t28 11.5l144 144q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L708-468q-11 11-27.5 11T652-468q-12-12-12-28.5t12-28.5l75-75Z"/></symbol>
   </svg>
 
   <header class="site-header">
@@ -71,7 +82,7 @@
         <p>變聲器 × 文字轉語音 · 專業版</p>
       </div>
     </div>
-    <div class="header-actions"><p class="privacy-badge"><svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg>完全在瀏覽器運行 · 音檔不上傳</p><button id="installBtn" class="btn btn-ghost btn-small install-btn" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#icon-download_for_offline"></use></svg>安裝 App</button></div>
+    <div class="header-actions"><p class="privacy-badge"><svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg>變聲本機處理 · AI 直連你的 API</p><button id="installBtn" class="btn btn-ghost btn-small install-btn" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#icon-download_for_offline"></use></svg>安裝 App</button></div>
   </header>
 
   <main class="container">
@@ -83,6 +94,10 @@
       <button id="tabTts" class="tab" role="tab" aria-selected="false" aria-controls="panelTts">
         <svg class="icon" aria-hidden="true"><use href="#icon-volume_up"></use></svg>
         文字轉語音
+      </button>
+      <button id="tabAi" class="tab" role="tab" aria-selected="false" aria-controls="panelAi">
+        <svg class="icon" aria-hidden="true"><use href="#icon-record_voice_over"></use></svg>
+        AI 聲音克隆
       </button>
     </nav>
 
@@ -328,6 +343,118 @@
           <p id="ttsStatus" class="status" role="status"></p>
           <div id="nowReading" class="now-reading" hidden></div>
           <p class="hint">語音由你的裝置與瀏覽器提供，不同裝置可選的聲音會不一樣；中文語音通常會排在清單最前面。瀏覽器不允許擷取朗讀的音訊，所以這裡無法直接下載語音檔。</p>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ============ AI 聲音克隆 ============ -->
+    <section id="panelAi" role="tabpanel" aria-labelledby="tabAi" hidden>
+      <div class="grid">
+        <div class="card">
+          <h2><span class="step">1</span> <svg class="icon" aria-hidden="true"><use href="#icon-api"></use></svg>AI API 設定</h2>
+          <label class="field"><span><svg class="icon" aria-hidden="true"><use href="#icon-cloud"></use></svg> 服務商</span>
+            <select id="aiProvider">
+              <option value="elevenlabs">ElevenLabs（聲音克隆）</option>
+              <option value="fish">Fish Audio（聲音克隆／零樣本）</option>
+              <option value="openai">OpenAI（語音生成）</option>
+              <option value="openai-compatible">自訂 OpenAI 相容 API</option>
+              <option value="custom">完全自訂 API（範本）</option>
+            </select></label>
+          <p id="aiProviderHint" class="hint"></p>
+          <label class="field"><span><svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg> API Base URL</span>
+            <input id="aiBaseUrl" type="url" placeholder="https://api.example.com" autocomplete="off" spellcheck="false" /></label>
+          <label class="field"><span><svg class="icon" aria-hidden="true"><use href="#icon-key"></use></svg> API Key</span>
+            <input id="aiApiKey" type="password" placeholder="只會送到你上面填的 API 位址" autocomplete="off" /></label>
+          <label class="check-row">
+            <input id="aiRememberKey" type="checkbox" />
+            <span>記住 API Key（只存在這台裝置的瀏覽器，不經過本站伺服器）</span>
+          </label>
+          <div class="device-grid">
+            <label class="field"><span><svg class="icon" aria-hidden="true"><use href="#icon-psychology"></use></svg> 模型 Model</span>
+              <input id="aiModel" type="text" list="aiModelList" placeholder="模型名稱" autocomplete="off" spellcheck="false" />
+              <datalist id="aiModelList"></datalist></label>
+            <label class="field"><span><svg class="icon" aria-hidden="true"><use href="#icon-record_voice_over"></use></svg> Voice ID</span>
+              <input id="aiVoiceId" type="text" list="aiVoiceList" placeholder="克隆聲音 ID 或內建聲音名" autocomplete="off" spellcheck="false" />
+              <datalist id="aiVoiceList"></datalist></label>
+          </div>
+          <div class="actions">
+            <button id="aiTestBtn" class="btn btn-ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg>測試連線</button>
+            <button id="aiModelsBtn" class="btn btn-ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-sync_alt"></use></svg>取得模型清單</button>
+            <button id="aiExportConfigBtn" class="btn btn-ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-file_download"></use></svg>匯出設定</button>
+            <button id="aiImportConfigBtn" class="btn btn-ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-file_upload"></use></svg>匯入設定</button>
+            <input id="aiImportConfigFile" type="file" accept="application/json,.json" hidden />
+          </div>
+          <p id="aiConfigStatus" class="status" role="status"></p>
+          <p class="hint">匯出的設定不包含 API Key。請求由你的瀏覽器直接送到服務商；若服務商不允許跨域（CORS），瀏覽器會擋下，這時請改用支援 CORS 的代理或自架 OpenAI 相容伺服器。</p>
+
+          <details class="pro-panel" id="aiCustomPanel">
+            <summary><svg class="icon" aria-hidden="true"><use href="#icon-settings_suggest"></use></svg>完全自訂 API 範本</summary>
+            <label class="field"><span>請求路徑 Path（可用 {{voice}}、{{model}}）</span>
+              <input id="aiCustomPath" type="text" value="/v1/audio/speech" spellcheck="false" /></label>
+            <label class="field"><span>Headers JSON（可用 {{apiKey}}）</span>
+              <textarea id="aiCustomHeaders" rows="3" spellcheck="false">{"Authorization": "Bearer {{apiKey}}", "Content-Type": "application/json"}</textarea></label>
+            <label class="field"><span>Body JSON 範本</span>
+              <textarea id="aiCustomBody" rows="6" spellcheck="false">{"model": "{{model}}", "voice": "{{voice}}", "input": "{{text}}", "response_format": "{{format}}", "speed": {{speed}}}</textarea></label>
+            <p class="hint">可用變數：{{text}}、{{model}}、{{voice}}、{{format}}、{{speed}}、{{instructions}}、{{apiKey}}。回應需直接回傳音訊檔案。</p>
+          </details>
+
+          <h2 class="ai-subhead"><span class="step">2</span> 克隆你的聲音</h2>
+          <label class="field"><span>克隆聲音名稱</span>
+            <input id="aiCloneName" type="text" maxlength="40" placeholder="例如：我的聲音" /></label>
+          <div class="actions">
+            <button id="aiReferenceBtn" class="btn btn-ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-cloud_upload"></use></svg>上傳參考音檔</button>
+            <button id="aiUseCurrentBtn" class="btn btn-ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg>用變聲器目前的聲音</button>
+            <input id="aiReferenceFile" type="file" accept="audio/*" hidden />
+          </div>
+          <p id="aiReferenceInfo" class="source-info">尚未選擇參考音檔。建議 10 秒～2 分鐘、安靜環境、單人清楚說話。</p>
+          <audio id="aiReferenceAudio" controls hidden></audio>
+          <label class="field"><span>參考音檔的逐字稿（Fish Audio 零樣本克隆需要）</span>
+            <textarea id="aiTranscript" rows="2" placeholder="把參考音檔裡說的話一字不漏打在這裡"></textarea></label>
+          <label class="check-row">
+            <input id="aiConsent" type="checkbox" />
+            <span><svg class="icon" aria-hidden="true"><use href="#icon-verified_user"></use></svg> 我確認這是我的聲音，或已取得聲音主人的授權</span>
+          </label>
+          <div class="actions">
+            <button id="aiCloneBtn" class="btn btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-model_training"></use></svg>建立克隆聲音</button>
+          </div>
+          <p id="aiCloneStatus" class="status" role="status"></p>
+        </div>
+
+        <div class="card">
+          <h2><span class="step">3</span> 用克隆聲音朗讀</h2>
+          <label class="field"><span>要朗讀的文字</span>
+            <textarea id="aiText" rows="7" maxlength="5000" placeholder="輸入文字，AI 會用克隆的聲音唸出來……">你好，這是我的克隆聲音。歡迎使用 Solov Voice Changer 的 AI 聲音克隆功能。</textarea></label>
+          <label class="field"><span>語氣指示 Instructions（部分模型支援）</span>
+            <input id="aiInstructions" type="text" placeholder="例如：用溫暖、開心的語氣，慢慢說" /></label>
+          <div class="sliders">
+            <label class="slider-row"><span>語速 <output id="val-aiSpeed"></output></span>
+              <input id="aiSpeed" type="range" min="0.5" max="2" step="0.05" value="1" /></label>
+            <label class="slider-row"><span>穩定度 Stability（ElevenLabs）<output id="val-aiStability"></output></span>
+              <input id="aiStability" type="range" min="0" max="1" step="0.05" value="0.5" /></label>
+            <label class="slider-row"><span>相似度 Similarity（ElevenLabs）<output id="val-aiSimilarity"></output></span>
+              <input id="aiSimilarity" type="range" min="0" max="1" step="0.05" value="0.75" /></label>
+          </div>
+          <div class="device-grid">
+            <label class="field"><span>輸出格式</span>
+              <select id="aiFormat">
+                <option value="mp3" selected>MP3</option>
+                <option value="wav">WAV</option>
+                <option value="opus">Opus</option>
+              </select></label>
+          </div>
+          <div class="actions">
+            <button id="aiGenerateBtn" class="btn btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-auto_awesome"></use></svg>生成語音</button>
+          </div>
+          <p id="aiStatus" class="status" role="status"></p>
+          <audio id="aiResultAudio" controls hidden></audio>
+          <div class="actions">
+            <button id="aiDownloadBtn" class="btn btn-accent" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg>下載生成音檔</button>
+            <button id="aiSendToChangerBtn" class="btn btn-ghost" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-sync_alt"></use></svg>送到變聲器加工</button>
+          </div>
+          <h3 class="ai-history-head"><svg class="icon" aria-hidden="true"><use href="#icon-library_books"></use></svg>生成紀錄（本次使用）</h3>
+          <div id="aiHistory" class="ai-history"><p class="hint">還沒有生成紀錄。</p></div>
+          <p class="hint">參考音檔與文字會直接送到你設定的 AI 服務商處理，並依該服務商的條款計費與保存；本站沒有伺服器，不會收到你的金鑰或音檔。請勿克隆未經授權的他人聲音。</p>
         </div>
       </div>
     </section>

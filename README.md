@@ -1,6 +1,6 @@
 # Solov Voice Changer
 
-變聲器 × 文字轉語音網站。純前端、零後端：錄音、變聲與朗讀全部在瀏覽器本機完成，音檔不會上傳到任何伺服器。
+變聲器 × 文字轉語音 × AI 聲音克隆網站。純前端、零後端：錄音、變聲與朗讀在瀏覽器本機完成；AI 克隆由瀏覽器直接連到使用者自訂的 API，本站沒有伺服器，不會收到 API Key 或音檔。
 
 **線上使用：** https://c112a002.github.io/Solov-Voice-Changer/
 
@@ -28,6 +28,19 @@
 - **文稿庫**：儲存最多 20 篇常用文稿，隨時載入朗讀
 - 範例文字一鍵填入，草稿自動保存在瀏覽器
 
+### AI 聲音克隆（自訂 API 與模型）
+- **自訂 API**：可填任意 Base URL、API Key、模型名稱與 Voice ID，設定保存在瀏覽器（金鑰可選擇是否記住），可匯出／匯入設定 JSON（不含金鑰）
+- **內建服務商模式**：
+  - **ElevenLabs**：上傳參考音檔建立 Instant Voice Clone（`POST /v1/voices/add`），以 `model_id` + Voice ID 生成，支援穩定度／相似度調整
+  - **Fish Audio**：建立克隆聲音模型（`POST /model`），或參考音檔＋逐字稿零樣本克隆（MessagePack `references`），模型以 header 指定（s2.1-pro 等）
+  - **OpenAI**：`POST /v1/audio/speech`，內建聲音或自訂 `voice_` ID，支援語氣指示
+  - **自訂 OpenAI 相容 API**：自架 TTS／克隆伺服器（Kokoro、CosyVoice 相容閘道等）
+  - **完全自訂範本**：自訂路徑、Headers、Body JSON，支援 `{{text}}`、`{{model}}`、`{{voice}}`、`{{apiKey}}` 等變數
+- **測試連線**與**取得模型清單**（服務商支援時）
+- 參考音檔可上傳，或直接用變聲器目前錄好的聲音；建立克隆前需勾選授權確認
+- 生成結果可播放、下載（MP3／WAV／Opus）、送回變聲器再加工，並保留本次生成紀錄
+- 注意：請求由瀏覽器直連服務商，若服務商不允許跨域（CORS）會被擋下，需改用支援 CORS 的代理或自架相容伺服器；AI 生成依服務商條款計費
+
 ### PWA
 - 可安裝到主畫面（支援的瀏覽器會出現「安裝 App」按鈕）
 - Service Worker 快取核心檔案，離線也能開啟使用
@@ -42,6 +55,7 @@
 | 即時監聽 | 自製相位聲碼器（phase vocoder）：STFT 真實頻率估計與頻譜搬移，不改變時間流速 |
 | 錄音 | `getUserMedia` + `MediaRecorder`（依瀏覽器自動選擇 WebM/Opus 或 MP4） |
 | 朗讀 | `speechSynthesis`，長文自動切段排隊 |
+| AI 克隆 | 瀏覽器直連使用者自訂 API（ElevenLabs／Fish Audio／OpenAI／OpenAI 相容／自訂範本）；Fish 零樣本克隆使用自製 MessagePack 編碼 |
 | 匯出 | `OfflineAudioContext` 渲染後編碼為 WAV（16／24-bit PCM、32-bit Float）或 MP3（lamejs，128～320 kbps，ID3v2.4 標籤）；批次匯出以自製 ZIP（store）打包 |
 | PWA | `manifest.webmanifest` + Service Worker（網路優先、快取備援） |
 
@@ -66,7 +80,8 @@ npx serve .
 
 ## 隱私
 
-- 錄音與上傳的音檔只存在於瀏覽器記憶體，不會上傳
+- 錄音與上傳的音檔只存在於瀏覽器記憶體；只有使用 AI 克隆時，參考音檔與文字才會送到你自己設定的 AI 服務商
+- API Key 只送到你填的 API 位址；勾選「記住」時保存在這台裝置的 `localStorage`，匯出設定不含金鑰
 - 效果設定、朗讀草稿與語音選擇保存在瀏覽器的 `localStorage`，清除瀏覽資料即可刪除
 
 ## MP3 編碼授權

@@ -245,3 +245,25 @@ textarea { resize: vertical; min-height: 150px; line-height: 1.7; }
 .script-library select { margin-bottom: 2px; }
 
 select:disabled { opacity: 0.38; cursor: not-allowed; }
+
+/* ===== AI 聲音克隆 ===== */
+.ai-subhead { margin-top: 30px; }
+.field input[type="text"], .field input[type="url"], .field input[type="password"] {
+  width: 100%; font: inherit; color: var(--text); border-radius: 12px;
+  background: rgba(0,0,0,0.32); border: 1px solid var(--card-border); padding: 12px 14px;
+}
+.field { margin-top: 14px; }
+.field textarea { font-family: inherit; }
+#aiCustomHeaders, #aiCustomBody { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+#aiReferenceAudio, #aiResultAudio { width: 100%; margin-top: 12px; }
+.ai-history-head { margin: 24px 0 10px; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+.ai-history-head .icon { color: var(--accent-2); width: 20px; height: 20px; }
+.ai-history-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-top: 8px;
+  border: 1px solid var(--card-border); border-radius: 12px; background: rgba(255,255,255,0.035);
+}
+.ai-history-item .ai-history-text {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px;
+}
+.ai-history-item .btn-small { margin-top: 0; flex: none; }
+@media (max-width: 640px) { .tab { font-size: 15px; padding: 12px 4px; gap: 6px; } }
