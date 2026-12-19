@@ -28,6 +28,13 @@ function activateTab(index, updateHash = true) {
   if (index === 0) drawWaveform(lastProgress);
 }
 tabs.forEach((t, i) => t.tab.addEventListener("click", () => activateTab(i)));
+
+/* 收合列表（details）標題列自動加上開關指示圖示 */
+const summaryChevron = () =>
+  `<span class="summary-chevron" aria-hidden="true">${iconUse("expand_more")}</span>`;
+document.querySelectorAll("details > summary").forEach((summary) => {
+  summary.insertAdjacentHTML("beforeend", summaryChevron());
+});
 if (location.hash === "#tts") activateTab(1, false);
 if (location.hash === "#ai") activateTab(2, false);
 
@@ -3137,7 +3144,7 @@ async function checkReferenceQuality(blob) {
       ` · 長度 ${q.duration.toFixed(1)} 秒 · 音量 ${q.rmsDb.toFixed(0)} dB` +
       ` · 靜音 ${(q.silenceRatio * 100).toFixed(0)}% · 訊噪比約 ${q.snrDb.toFixed(0)} dB` +
       "<ul>" + q.suggestions.map((s) => `<li>${s}</li>`).join("") + "</ul>" +
-      `<details><summary>${iconUse("info")} 詳細數據</summary>` +
+      `<details><summary>${iconUse("info")} 詳細數據${summaryChevron()}</summary>` +
       '<table class="quality-table">' +
       `<tr><td>時長</td><td>${q.duration.toFixed(2)} 秒</td></tr>` +
       `<tr><td>取樣率 / 聲道</td><td>${q.sampleRate} Hz / ${q.channels}</td></tr>` +

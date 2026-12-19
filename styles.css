@@ -345,3 +345,20 @@ select:disabled { opacity: 0.38; cursor: not-allowed; }
 .quality-table td:last-child { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .ai-queue-item .btn-small { margin-top: 0; flex: none; }
 #aiText.drag-over { border-color: var(--accent-2); background: rgba(124,92,255,0.12); }
+
+/* ===== 收合列表開關指示 ===== */
+.pro-panel summary { border-radius: 10px; transition: background 0.15s; }
+.pro-panel summary:hover { background: rgba(255,255,255,0.05); }
+.summary-chevron {
+  margin-left: auto; flex: none; display: inline-flex; align-items: center;
+  justify-content: center; width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(124,92,255,0.16); color: var(--accent-2);
+  transition: transform 0.25s ease, background 0.15s;
+}
+.summary-chevron .icon { width: 20px; height: 20px; color: inherit; }
+details:not([open]) > summary .summary-chevron { transform: rotate(-90deg); }
+details[open] > summary .summary-chevron { transform: rotate(0deg); background: rgba(34,211,238,0.18); }
+.quality-box summary { display: flex; align-items: center; gap: 6px; list-style: none; }
+.quality-box summary::-webkit-details-marker { display: none; }
+.quality-box .summary-chevron { width: 22px; height: 22px; }
+.quality-box .summary-chevron .icon { width: 16px; height: 16px; }

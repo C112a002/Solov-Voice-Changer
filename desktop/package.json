@@ -58,5 +58,5 @@
     "dist": "node copy-site.js && electron-builder --win --x64",
     "start": "node copy-site.js && electron ."
   },
-  "version": "1.3.0"
+  "version": "1.3.1"
 }
