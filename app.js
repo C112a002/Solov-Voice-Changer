@@ -608,15 +608,141 @@ class PitchShifterCore {
   }
 }
 
-function createPitchShiftNode(ctx, ratio) {
-  if (!ctx.createScriptProcessor) return null;
-  const core = new PitchShifterCore(ctx.sampleRate);
-  core.setRatio(ratio);
-  const node = ctx.createScriptProcessor(1024, 1, 1);
-  node.onaudioprocess = (e) => {
-    core.process(e.inputBuffer.getChannelData(0), e.outputBuffer.getChannelData(0));
+/* 噪音門 + 自動增益（即時鏈前端，避免背景噪音被效果放大） */
+class GateAgcCore {
+  constructor(sampleRate) {
+    this.sampleRate = sampleRate;
+    this.gateEnabled = true;
+    this.thresholdDb = -45;
+    this.agcEnabled = true;
+    this.envelope = 0;
+    this.gateGain = 0;
+    this.agcGain = 1;
+  }
+  setParams(params) {
+    if (params.gateEnabled != null) this.gateEnabled = !!params.gateEnabled;
+    if (params.thresholdDb != null) this.thresholdDb = params.thresholdDb;
+    if (params.agcEnabled != null) this.agcEnabled = !!params.agcEnabled;
+  }
+  process(input, output) {
+    const threshold = Math.pow(10, this.thresholdDb / 20);
+    const targetRms = Math.pow(10, -18 / 20);
+    for (let i = 0; i < input.length; i++) {
+      const sample = input[i];
+      const level = Math.abs(sample);
+      this.envelope += (level - this.envelope) * (level > this.envelope ? 0.02 : 0.0004);
+      const gateTarget = (!this.gateEnabled || this.envelope > threshold) ? 1 : 0;
+      this.gateGain += (gateTarget - this.gateGain) * (gateTarget > this.gateGain ? 0.02 : 0.001);
+      if (this.agcEnabled) {
+        if (this.envelope > threshold) {
+          const desired = Math.max(0.25, Math.min(4, targetRms / Math.max(this.envelope, 0.001)));
+          this.agcGain += (desired - this.agcGain) * 0.00008;
+        }
+      } else {
+        this.agcGain += (1 - this.agcGain) * 0.001;
+      }
+      output[i] = sample * this.gateGain * this.agcGain;
+    }
+  }
+}
+
+const LIVE_LATENCY_MODES = {
+  low: { fftSize: 1024, label: "低延遲" },
+  balanced: { fftSize: 2048, label: "平衡" },
+  quality: { fftSize: 4096, label: "高品質" },
+};
+
+function liveParams() {
+  const mode = LIVE_LATENCY_MODES[$("liveLatencyMode").value] || LIVE_LATENCY_MODES.low;
+  return {
+    fftSize: mode.fftSize,
+    modeLabel: mode.label,
+    gateEnabled: $("liveGateEnabled").checked,
+    thresholdDb: Number($("liveGateThreshold").value),
+    agcEnabled: $("liveAgcEnabled").checked,
   };
-  node.pitchCore = core;
+}
+
+function estimateLiveLatencyMs(ctx, fftSize) {
+  const windowMs = (fftSize / ctx.sampleRate) * 1000;
+  const outputMs = ((ctx.outputLatency || ctx.baseLatency || 0) * 1000);
+  return Math.round(windowMs + outputMs);
+}
+
+let liveWorkletReady = null;
+async function createLivePitchNode(ctx, ratio) {
+  const params = liveParams();
+  // 優先使用 AudioWorklet（音訊執行緒，低延遲且不卡畫面）
+  if (ctx.audioWorklet && window.AudioWorkletNode) {
+    try {
+      if (!liveWorkletReady) {
+        const processorSource = [
+          fftInPlace.toString(),
+          PitchShifterCore.toString(),
+          GateAgcCore.toString(),
+          `class SolovLiveProcessor extends AudioWorkletProcessor {
+             constructor(options) {
+               super();
+               const p = options.processorOptions;
+               this.core = new PitchShifterCore(sampleRate, p.fftSize);
+               this.core.setRatio(p.ratio);
+               this.gate = new GateAgcCore(sampleRate);
+               this.gate.setParams(p);
+               this.tmp = new Float32Array(128);
+               this.port.onmessage = (e) => {
+                 const data = e.data || {};
+                 if (data.ratio != null) this.core.setRatio(data.ratio);
+                 this.gate.setParams(data);
+               };
+             }
+             process(inputs, outputs) {
+               const input = inputs[0] && inputs[0][0];
+               const output = outputs[0][0];
+               if (!input) { output.fill(0); return true; }
+               if (this.tmp.length !== input.length) this.tmp = new Float32Array(input.length);
+               this.gate.process(input, this.tmp);
+               this.core.process(this.tmp, output);
+               for (let ch = 1; ch < outputs[0].length; ch++) outputs[0][ch].set(output);
+               return true;
+             }
+           }
+           registerProcessor("solov-live-processor", SolovLiveProcessor);`,
+        ].join("\n");
+        const blobUrl = URL.createObjectURL(
+          new Blob([processorSource], { type: "application/javascript" }));
+        liveWorkletReady = ctx.audioWorklet.addModule(blobUrl);
+      }
+      await liveWorkletReady;
+      const node = new AudioWorkletNode(ctx, "solov-live-processor", {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+        processorOptions: { ...params, ratio },
+      });
+      node.isWorklet = true;
+      node.setLiveParams = (next) => node.port.postMessage(next);
+      return node;
+    } catch (_) {
+      liveWorkletReady = null;
+      // 落到下方 ScriptProcessor 備援
+    }
+  }
+  if (!ctx.createScriptProcessor) return null;
+  const core = new PitchShifterCore(ctx.sampleRate, params.fftSize);
+  core.setRatio(ratio);
+  const gate = new GateAgcCore(ctx.sampleRate);
+  gate.setParams(params);
+  const node = ctx.createScriptProcessor(512, 1, 1);
+  const tmp = new Float32Array(512);
+  node.onaudioprocess = (e) => {
+    gate.process(e.inputBuffer.getChannelData(0), tmp);
+    core.process(tmp, e.outputBuffer.getChannelData(0));
+  };
+  node.isWorklet = false;
+  node.setLiveParams = (next) => {
+    if (next.ratio != null) core.setRatio(next.ratio);
+    gate.setParams(next);
+  };
   return node;
 }
 
@@ -682,8 +808,8 @@ let liveRebuildTimer = null;
 function scheduleLiveUpdate() {
   if (!liveState) return;
   const settings = readSettings();
-  if (liveState.pitchNode && liveState.pitchNode.pitchCore) {
-    liveState.pitchNode.pitchCore.setRatio(Math.pow(2, settings.pitch / 12));
+  if (liveState.pitchNode && liveState.pitchNode.setLiveParams) {
+    liveState.pitchNode.setLiveParams({ ratio: Math.pow(2, settings.pitch / 12) });
   }
   clearTimeout(liveRebuildTimer);
   liveRebuildTimer = setTimeout(() => {
@@ -718,7 +844,7 @@ async function startMonitor() {
   const ctx = getAudioContext();
   const settings = readSettings();
   const source = ctx.createMediaStreamSource(stream);
-  const pitchNode = createPitchShiftNode(ctx, Math.pow(2, settings.pitch / 12))
+  const pitchNode = await createLivePitchNode(ctx, Math.pow(2, settings.pitch / 12))
     || ctx.createGain();
   const chain = buildEffectChain(ctx, settings, ctx.destination);
   source.connect(pitchNode);
@@ -731,6 +857,11 @@ async function startMonitor() {
   $("recordBtn").disabled = true;
   startLevelMeter(stream);
   refreshDevices();
+  const params = liveParams();
+  const engine = pitchNode.isWorklet ? "AudioWorklet" : "ScriptProcessor 備援";
+  $("liveLatencyInfo").textContent =
+    `目前：${params.modeLabel}模式（${engine}），估計延遲約 ${estimateLiveLatencyMs(ctx, params.fftSize)} ms` +
+    `（取樣率 ${ctx.sampleRate} Hz）。`;
   setPlaybackStatus("即時變聲監聽中：說話就能聽到效果，換預設或調參數會即時套用（速度參數不影響即時監聽）。請戴耳機避免回授。");
 }
 
@@ -755,11 +886,132 @@ $("monitorBtn").addEventListener("click", () => {
   else startMonitor();
 });
 
+function refreshLiveGateLabel() {
+  $("val-liveGateThreshold").textContent = `${$("liveGateThreshold").value} dB`;
+}
+refreshLiveGateLabel();
+for (const id of ["liveGateEnabled", "liveGateThreshold", "liveAgcEnabled"]) {
+  $(id).addEventListener("input", () => {
+    refreshLiveGateLabel();
+    if (liveState && liveState.pitchNode && liveState.pitchNode.setLiveParams) {
+      liveState.pitchNode.setLiveParams(liveParams());
+    }
+  });
+}
+$("liveLatencyMode").addEventListener("change", async () => {
+  if (!liveState) return;
+  const ctx = getAudioContext();
+  const settings = readSettings();
+  const newNode = await createLivePitchNode(ctx, Math.pow(2, settings.pitch / 12));
+  if (!newNode || !liveState) return;
+  try { liveState.source.disconnect(); } catch (_) {}
+  try { liveState.pitchNode.disconnect(); } catch (_) {}
+  liveState.source.connect(newNode);
+  newNode.connect(liveState.chain.input);
+  liveState.pitchNode = newNode;
+  const params = liveParams();
+  $("liveLatencyInfo").textContent =
+    `目前：${params.modeLabel}模式，估計延遲約 ${estimateLiveLatencyMs(ctx, params.fftSize)} ms。`;
+  setPlaybackStatus(`已切換為${params.modeLabel}模式。`);
+});
+
+/* ---------------- 虛擬麥克風（VB-CABLE） ----------------
+   Windows 虛擬音訊裝置需要微軟簽章驅動，App 無法自行建立；
+   標準做法是把變聲輸出送進 VB-CABLE 的 CABLE Input，
+   其他 App 選 CABLE Output 當麥克風。 */
+
+let virtualMicActive = false;
+
+async function findVirtualMicDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return {};
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  return {
+    cableInput: devices.find((d) => d.kind === "audiooutput" && /CABLE Input/i.test(d.label)),
+    cableOutput: devices.find((d) => d.kind === "audioinput" && /CABLE Output/i.test(d.label)),
+  };
+}
+
+async function refreshVirtualMicStatus() {
+  try {
+    const { cableInput, cableOutput } = await findVirtualMicDevices();
+    if (virtualMicActive) return;
+    if (cableInput) {
+      $("virtualMicStatus").textContent =
+        "已偵測到 VB-CABLE。按「啟用虛擬麥克風輸出」後，在 Discord／遊戲選 CABLE Output 作為麥克風。";
+    } else if (cableOutput) {
+      $("virtualMicStatus").textContent =
+        "偵測到 CABLE Output，但找不到 CABLE Input 輸出裝置，請確認 VB-CABLE 安裝完整並重新開機。";
+    } else {
+      $("virtualMicStatus").textContent =
+        "尚未偵測到 VB-CABLE。請先下載安裝（官方免費）並重新開機，再回到這裡啟用。";
+    }
+  } catch (_) {}
+}
+
+$("virtualMicDownloadBtn").addEventListener("click", () => {
+  const url = "https://vb-audio.com/Cable/";
+  if (window.solovDesktop && window.solovDesktop.openExternal) {
+    window.solovDesktop.openExternal(url);
+  } else {
+    window.open(url, "_blank", "noopener");
+  }
+});
+
+$("virtualMicBtn").addEventListener("click", async () => {
+  const btn = $("virtualMicBtn");
+  try {
+    if (virtualMicActive) {
+      const ctx = getAudioContext();
+      if (ctx.setSinkId) await ctx.setSinkId("");
+      $("outputDeviceSelect").value = "";
+      virtualMicActive = false;
+      btn.innerHTML = iconUse("cable") + "啟用虛擬麥克風輸出";
+      $("virtualMicStatus").textContent = "已切回系統預設輸出（耳機監聽）。";
+      return;
+    }
+    // 裝置標籤需要麥克風權限才看得到
+    if (!liveState && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+        probe.getTracks().forEach((track) => track.stop());
+      } catch (_) {}
+    }
+    await refreshDevices();
+    const { cableInput } = await findVirtualMicDevices();
+    if (!cableInput) {
+      $("virtualMicStatus").textContent =
+        "找不到 CABLE Input：請先安裝 VB-CABLE 並重新開機，安裝後再按一次啟用。";
+      return;
+    }
+    const ctx = getAudioContext();
+    if (!ctx.setSinkId) {
+      $("virtualMicStatus").textContent =
+        "這個瀏覽器不支援切換輸出裝置，請用桌面版或 Chrome／Edge 開啟。";
+      return;
+    }
+    await ctx.setSinkId(cableInput.deviceId);
+    $("outputDeviceSelect").value = cableInput.deviceId;
+    virtualMicActive = true;
+    btn.innerHTML = iconUse("cable") + "切回耳機監聽";
+    if (!liveState) await startMonitor();
+    $("virtualMicStatus").textContent =
+      "虛擬麥克風已啟用：變聲後的聲音正送進 CABLE Input。請在 Discord「設定 → 語音與視訊 → 輸入裝置」或遊戲語音設定選 CABLE Output。";
+  } catch (error) {
+    $("virtualMicStatus").textContent = "啟用失敗：" + (error.message || "請確認 VB-CABLE 已安裝並重新開機。");
+  }
+});
+refreshVirtualMicStatus();
+
+
 /* ---------------- 載入聲音 ---------------- */
 
 let sharedCtx = null;
 function getAudioContext() {
-  if (!sharedCtx) sharedCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!sharedCtx) {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    try { sharedCtx = new Ctor({ latencyHint: "interactive" }); }
+    catch (_) { sharedCtx = new Ctor(); }
+  }
   if (sharedCtx.state === "suspended") sharedCtx.resume();
   return sharedCtx;
 }
@@ -1730,6 +1982,13 @@ const AI_PROVIDERS = {
     voices: ["alloy"],
     hint: "自訂 OpenAI 相容 API：呼叫 POST /v1/audio/speech，適用自架 TTS／克隆伺服器（例如 Kokoro、CosyVoice 相容閘道）。Voice ID 填你的伺服器認識的聲音名稱。",
   },
+  "local-server": {
+    baseUrl: "http://127.0.0.1:8000",
+    model: "rvc-model",
+    models: ["rvc-model", "seed-vc", "openvoice"],
+    voices: ["default"],
+    hint: "本機伺服器：在自己的電腦跑 RVC／Seed-VC／OpenVoice 等開源克隆模型，對外提供 OpenAI 相容的 POST /v1/audio/speech 介面，零 API 費用。模型名稱填你的伺服器認識的名稱；伺服器需允許瀏覽器跨域（CORS）。",
+  },
   custom: {
     baseUrl: "https://your-server.example.com",
     model: "your-model-name",
@@ -1856,12 +2115,22 @@ function aiAuthHeaders(config) {
   return { Authorization: `Bearer ${config.apiKey}` };
 }
 
-async function fetchWithTimeout(url, options, timeoutMs = 120000) {
+async function fetchWithTimeout(url, options, timeoutMs = 120000, externalSignal = null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (error) {
+    if (externalSignal && externalSignal.aborted) {
+      const cancelled = new Error("已取消生成。");
+      cancelled.code = "cancelled";
+      throw cancelled;
+    }
     if (error.name === "AbortError") {
       throw new Error("請求逾時，服務商沒有在時間內回應。");
     }
@@ -1870,6 +2139,7 @@ async function fetchWithTimeout(url, options, timeoutMs = 120000) {
       "若是 CORS，請改用支援跨域的代理或自架 OpenAI 相容伺服器。");
   } finally {
     clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
   }
 }
 
@@ -2174,6 +2444,76 @@ $("aiImportConfigFile").addEventListener("change", async () => {
 
 /* ---------- 參考音檔 ---------- */
 
+function analyzeReferenceQuality(buffer) {
+  const data = buffer.getChannelData(0);
+  const sampleRate = buffer.sampleRate;
+  const duration = buffer.duration;
+  const frameSize = Math.max(1, Math.floor(sampleRate * 0.02));
+  const frameRms = [];
+  let peak = 0;
+  let clipped = 0;
+  let sumSquares = 0;
+  for (let i = 0; i < data.length; i++) {
+    const v = Math.abs(data[i]);
+    if (v > peak) peak = v;
+    if (v > 0.999) clipped++;
+    sumSquares += data[i] * data[i];
+  }
+  for (let start = 0; start + frameSize <= data.length; start += frameSize) {
+    let sum = 0;
+    for (let i = start; i < start + frameSize; i++) sum += data[i] * data[i];
+    frameRms.push(Math.sqrt(sum / frameSize));
+  }
+  const sorted = [...frameRms].sort((a, b) => a - b);
+  const percentile = (p) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] || 0;
+  const toDb = (v) => 20 * Math.log10(Math.max(v, 1e-9));
+  const rmsDb = toDb(Math.sqrt(sumSquares / Math.max(1, data.length)));
+  const peakDb = toDb(peak);
+  const silenceRatio = frameRms.length
+    ? frameRms.filter((v) => toDb(v) < -50).length / frameRms.length : 0;
+  const clippingRatio = data.length ? clipped / data.length : 0;
+  const snrDb = toDb(percentile(0.95)) - toDb(Math.max(percentile(0.05), 1e-9));
+
+  let score = 100;
+  const suggestions = [];
+  if (duration < 3) { score -= 40; suggestions.push("太短了：至少錄 10 秒，1～2 分鐘效果最好。"); }
+  else if (duration < 10) { score -= 15; suggestions.push("長度偏短：建議 30 秒以上，克隆會更像。"); }
+  else if (duration > 180) { score -= 10; suggestions.push("長度超過 3 分鐘：多數服務商用前 1～2 分鐘即可，太長上傳較慢。"); }
+  if (silenceRatio > 0.5) { score -= 25; suggestions.push("靜音比例過高：剪掉開頭結尾與段落間的空白。"); }
+  else if (silenceRatio > 0.3) { score -= 12; suggestions.push("靜音有點多：可以剪掉明顯空白段。"); }
+  if (clippingRatio > 0.001 || peakDb > -0.5) {
+    score -= 12; suggestions.push("音量太大有削波（破音）：錄音時離麥克風遠一點或降低增益。");
+  }
+  if (rmsDb < -35) { score -= 20; suggestions.push("整體音量太小：靠近麥克風或提高錄音音量。"); }
+  else if (rmsDb < -28) { score -= 10; suggestions.push("音量偏小：可以再大聲一點。"); }
+  if (snrDb < 10) { score -= 25; suggestions.push("背景噪音明顯：換安靜的房間、關掉風扇冷氣再錄。"); }
+  else if (snrDb < 18) { score -= 12; suggestions.push("有一些背景噪音：更安靜的環境會讓克隆更乾淨。"); }
+  if (!suggestions.length) suggestions.push("品質很好，可以直接建立克隆聲音。");
+  return {
+    duration, rmsDb, peakDb, silenceRatio, clippingRatio, snrDb,
+    score: Math.max(0, Math.min(100, Math.round(score))), suggestions,
+  };
+}
+
+async function checkReferenceQuality(blob) {
+  const box = $("aiReferenceQuality");
+  try {
+    const ctx = getAudioContext();
+    const buffer = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const q = analyzeReferenceQuality(buffer);
+    box.hidden = false;
+    box.className = "quality-box " +
+      (q.score >= 80 ? "quality-good" : q.score >= 55 ? "quality-warn" : "quality-bad");
+    box.innerHTML =
+      `<span class="quality-score">${iconUse("analytics")} 參考音檔品質：${q.score} 分</span>` +
+      ` · 長度 ${q.duration.toFixed(1)} 秒 · 音量 ${q.rmsDb.toFixed(0)} dB` +
+      ` · 靜音 ${(q.silenceRatio * 100).toFixed(0)}% · 訊噪比約 ${q.snrDb.toFixed(0)} dB` +
+      "<ul>" + q.suggestions.map((s) => `<li>${s}</li>`).join("") + "</ul>";
+  } catch (_) {
+    box.hidden = true;
+  }
+}
+
 function setAiReference(blob, name) {
   aiReference = { blob, name };
   $("aiReferenceInfo").textContent =
@@ -2181,6 +2521,7 @@ function setAiReference(blob, name) {
   const audio = $("aiReferenceAudio");
   audio.src = URL.createObjectURL(blob);
   audio.hidden = false;
+  checkReferenceQuality(blob);
 }
 
 $("aiReferenceBtn").addEventListener("click", () => $("aiReferenceFile").click());
@@ -2286,6 +2627,7 @@ function renderAiHistory() {
       aiResult = item;
       $("aiDownloadBtn").disabled = false;
       $("aiSendToChangerBtn").disabled = false;
+      $("aiApplyEffectBtn").disabled = false;
     });
     const download = document.createElement("button");
     download.type = "button";
@@ -2298,63 +2640,143 @@ function renderAiHistory() {
   });
 }
 
+function splitAiSegments(text) {
+  return text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+}
+
+let aiQueueAbort = null;
+let aiQueueCancelled = false;
+
+function renderAiQueue(queue) {
+  const container = $("aiQueue");
+  container.innerHTML = "";
+  const stateLabel = {
+    waiting: "等待中", running: "生成中…", done: "完成",
+    failed: "失敗", cancelled: "已取消",
+  };
+  queue.forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "ai-queue-item";
+    row.dataset.state = item.state;
+    const label = document.createElement("span");
+    label.className = "queue-text";
+    label.textContent = `${index + 1}. ${item.text}`;
+    label.title = item.text;
+    const state = document.createElement("span");
+    state.className = "queue-state";
+    state.textContent = stateLabel[item.state] || item.state;
+    row.append(label, state);
+    container.appendChild(row);
+  });
+}
+
+async function generateAiSegment(config, text, signal) {
+  const request = await buildAiSpeechRequest(config, text, {
+    format: $("aiFormat").value,
+    speed: Number($("aiSpeed").value),
+    instructions: $("aiInstructions").value.trim(),
+    stability: Number($("aiStability").value),
+    similarity: Number($("aiSimilarity").value),
+  }, aiReference ? { blob: aiReference.blob, transcript: $("aiTranscript").value.trim() } : null);
+
+  const response = await fetchWithTimeout(request.url, request.options, 180000, signal);
+  await throwIfApiError(response);
+  const contentType = response.headers.get("content-type") || "";
+  let blob;
+  if (request.responseKind === "pcm44100") {
+    blob = wrapPcm16Wav(await response.arrayBuffer(), 44100, 1);
+  } else {
+    blob = await response.blob();
+    if (contentType.includes("json") || contentType.includes("text")) {
+      const message = (await blob.text()).slice(0, 300);
+      throw new Error("API 沒有回傳音訊：" + message);
+    }
+  }
+  if (!blob.size) throw new Error("API 回傳了空的音訊。");
+  return {
+    blob,
+    url: URL.createObjectURL(blob),
+    ext: request.ext,
+    text,
+    time: new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }),
+  };
+}
+
+$("aiCancelBtn").addEventListener("click", () => {
+  aiQueueCancelled = true;
+  if (aiQueueAbort) aiQueueAbort.abort();
+  setAiStatus("正在取消佇列…");
+});
+
 $("aiGenerateBtn").addEventListener("click", async () => {
   const config = readAiConfig();
-  const text = $("aiText").value.trim();
+  const segments = splitAiSegments($("aiText").value);
   const btn = $("aiGenerateBtn");
   try {
     validateAiConfig(config);
-    if (!text) throw new Error("請輸入要朗讀的文字。");
+    if (!segments.length) throw new Error("請輸入要朗讀的文字。");
     if (config.provider === "fish" && !config.voiceId && aiReference && !$("aiConsent").checked) {
       throw new Error("零樣本克隆前請先勾選確認這是你的聲音或已取得授權。");
     }
     btn.disabled = true;
-    setAiStatus("AI 生成語音中，請稍候…");
-    const request = await buildAiSpeechRequest(config, text, {
-      format: $("aiFormat").value,
-      speed: Number($("aiSpeed").value),
-      instructions: $("aiInstructions").value.trim(),
-      stability: Number($("aiStability").value),
-      similarity: Number($("aiSimilarity").value),
-    }, aiReference ? { blob: aiReference.blob, transcript: $("aiTranscript").value.trim() } : null);
+    $("aiCancelBtn").disabled = false;
+    aiQueueCancelled = false;
+    const queue = segments.map((text) => ({ text, state: "waiting" }));
+    renderAiQueue(queue);
+    let doneCount = 0;
+    let lastItem = null;
 
-    const response = await fetchWithTimeout(request.url, request.options, 180000);
-    await throwIfApiError(response);
-    const contentType = response.headers.get("content-type") || "";
-    let blob;
-    if (request.responseKind === "pcm44100") {
-      blob = wrapPcm16Wav(await response.arrayBuffer(), 44100, 1);
-    } else {
-      blob = await response.blob();
-      if (contentType.includes("json") || contentType.includes("text")) {
-        const message = (await blob.text()).slice(0, 300);
-        throw new Error("API 沒有回傳音訊：" + message);
+    for (const item of queue) {
+      if (aiQueueCancelled) { item.state = "cancelled"; renderAiQueue(queue); continue; }
+      item.state = "running";
+      renderAiQueue(queue);
+      setAiStatus(segments.length > 1
+        ? `批次生成中：第 ${doneCount + 1} / ${segments.length} 段…`
+        : "AI 生成語音中，請稍候…");
+      aiQueueAbort = new AbortController();
+      try {
+        const result = await generateAiSegment(config, item.text, aiQueueAbort.signal);
+        item.state = "done";
+        doneCount++;
+        lastItem = result;
+        aiResult = result;
+        aiHistory.unshift(result);
+        aiHistory = aiHistory.slice(0, 10);
+        renderAiHistory();
+        const audio = $("aiResultAudio");
+        audio.src = result.url;
+        audio.hidden = false;
+        $("aiDownloadBtn").disabled = false;
+        $("aiSendToChangerBtn").disabled = false;
+        $("aiApplyEffectBtn").disabled = false;
+      } catch (error) {
+        if (error.code === "cancelled" || aiQueueCancelled) {
+          item.state = "cancelled";
+          aiQueueCancelled = true;
+        } else {
+          item.state = "failed";
+          setAiStatus(`第 ${queue.indexOf(item) + 1} 段失敗：${error.message}`);
+        }
       }
+      renderAiQueue(queue);
     }
-    if (!blob.size) throw new Error("API 回傳了空的音訊。");
 
-    const item = {
-      blob,
-      url: URL.createObjectURL(blob),
-      ext: request.ext,
-      text,
-      time: new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }),
-    };
-    aiResult = item;
-    aiHistory.unshift(item);
-    aiHistory = aiHistory.slice(0, 10);
-    renderAiHistory();
-    const audio = $("aiResultAudio");
-    audio.src = item.url;
-    audio.hidden = false;
-    $("aiDownloadBtn").disabled = false;
-    $("aiSendToChangerBtn").disabled = false;
-    setAiStatus(`生成完成（${(blob.size / 1024).toFixed(0)} KB），按播放聽聽看。`);
-    audio.play().catch(() => {});
+    if (aiQueueCancelled) {
+      setAiStatus(`已取消佇列，完成 ${doneCount} / ${segments.length} 段。`);
+    } else if (doneCount === segments.length) {
+      setAiStatus(segments.length > 1
+        ? `批次生成完成，共 ${doneCount} 段，已加入生成紀錄。`
+        : `生成完成（${(lastItem.blob.size / 1024).toFixed(0)} KB），按播放聽聽看。`);
+      if (segments.length === 1) $("aiResultAudio").play().catch(() => {});
+    } else if (doneCount > 0) {
+      setAiStatus(`完成 ${doneCount} / ${segments.length} 段，其餘失敗原因如上。`);
+    }
   } catch (error) {
     setAiStatus(error.message);
   } finally {
     btn.disabled = false;
+    $("aiCancelBtn").disabled = true;
+    aiQueueAbort = null;
   }
 });
 
@@ -2364,16 +2786,25 @@ $("aiDownloadBtn").addEventListener("click", () => {
   downloadBlob(aiResult.blob, `solov-ai-voice-${stamp}.${aiResult.ext}`);
 });
 
-$("aiSendToChangerBtn").addEventListener("click", async () => {
+async function sendAiResultToChanger(autoPlayEffect) {
   if (!aiResult) return;
   try {
     await loadAudioData(await aiResult.blob.arrayBuffer(), "AI 生成語音");
     activateTab(0);
-    setPlaybackStatus("已載入 AI 生成語音，可以再用變聲器加工或匯出。");
+    if (autoPlayEffect) {
+      setPlaybackStatus(
+        `已載入 AI 生成語音，並套用目前效果（${activePresetName()}）試聽中；` +
+        "調整參數後可再按「播放變聲」，滿意後直接下載。");
+      if (!$("playTransformedBtn").disabled) $("playTransformedBtn").click();
+    } else {
+      setPlaybackStatus("已載入 AI 生成語音，可以再用變聲器加工或匯出。");
+    }
   } catch (_) {
     setAiStatus("這個音訊格式無法載入變聲器，請改用 WAV 或 MP3 生成。");
   }
-});
+}
+$("aiSendToChangerBtn").addEventListener("click", () => sendAiResultToChanger(false));
+$("aiApplyEffectBtn").addEventListener("click", () => sendAiResultToChanger(true));
 
 restoreAiSettings();
 refreshAiLabels();

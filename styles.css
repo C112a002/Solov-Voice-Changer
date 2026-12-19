@@ -290,3 +290,27 @@ select:disabled { opacity: 0.38; cursor: not-allowed; }
 .install-option strong { display: block; font-size: 15.5px; }
 .install-option small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .install-dialog .hint { margin-top: 16px; }
+
+/* ===== 即時專業設定 / 虛擬麥克風 / AI 佇列與品質檢查 ===== */
+.guide-steps { margin: 12px 0 4px; padding-left: 22px; color: var(--muted); font-size: 14px; line-height: 1.75; }
+.guide-steps strong { color: var(--text); }
+.quality-box {
+  margin-top: 12px; padding: 13px 15px; border-radius: 12px; font-size: 14px; line-height: 1.7;
+  border: 1px solid var(--card-border); background: rgba(255,255,255,0.04);
+}
+.quality-box .quality-score { font-weight: 700; font-size: 15.5px; }
+.quality-box ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); }
+.quality-good { border-color: rgba(74,222,128,0.45); }
+.quality-warn { border-color: rgba(250,204,21,0.5); }
+.quality-bad { border-color: rgba(248,113,113,0.55); }
+.ai-queue { margin-top: 10px; display: grid; gap: 8px; }
+.ai-queue:empty { margin-top: 0; }
+.ai-queue-item {
+  display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 11px;
+  border: 1px solid var(--card-border); background: rgba(255,255,255,0.035); font-size: 13.5px;
+}
+.ai-queue-item .queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-queue-item .queue-state { flex: none; color: var(--muted); }
+.ai-queue-item[data-state="running"] .queue-state { color: var(--accent-2); }
+.ai-queue-item[data-state="done"] .queue-state { color: #4ade80; }
+.ai-queue-item[data-state="failed"] .queue-state { color: #f87171; }

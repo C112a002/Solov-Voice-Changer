@@ -5,7 +5,7 @@
    Service Worker 等功能與網頁版一致運作；變聲在本機處理，
    AI 克隆直連使用者設定的 API。 */
 
-const { app, BrowserWindow, session, shell } = require("electron");
+const { app, BrowserWindow, session, shell, ipcMain } = require("electron");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -71,6 +71,7 @@ async function createWindow() {
     title: "Solov Voice Changer",
     icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -94,6 +95,19 @@ if (!app.requestSingleInstanceLock()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
+  });
+
+  // 只允許開啟白名單官方連結（VB-CABLE 下載、GitHub）
+  ipcMain.handle("solov:open-external", async (_event, url) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:" &&
+          ["vb-audio.com", "github.com"].includes(parsed.hostname)) {
+        await shell.openExternal(url);
+        return true;
+      }
+    } catch (_) {}
+    return false;
   });
 
   app.whenReady().then(() => {
