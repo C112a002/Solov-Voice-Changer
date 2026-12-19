@@ -37,28 +37,32 @@ if (location.hash === "#ai") activateTab(2, false);
 
 const PRESETS = [
   { id: "original", icon: "mic",            color: "#a5b4fc", name: "原聲",     pitch: 0,   speed: 1,    echo: 0,  reverb: 0,  robot: 0,  distortion: 0,  tone: "natural", ringFreq: 35 },
-  { id: "chipmunk", icon: "pets",           color: "#fbbf24", name: "花栗鼠",   pitch: 9,   speed: 1.05, echo: 0,  reverb: 8,  robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
-  { id: "cute",     icon: "local_florist",  color: "#f9a8d4", name: "可愛",     pitch: 6,   speed: 1.02, echo: 0,  reverb: 18, robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
-  { id: "deep",     icon: "man",            color: "#93c5fd", name: "低沉大叔", pitch: -7,  speed: 0.92, echo: 0,  reverb: 12, robot: 0,  distortion: 0,  tone: "muffled", ringFreq: 35 },
-  { id: "demon",    icon: "skull",          color: "#fb7185", name: "惡魔",     pitch: -10, speed: 0.85, echo: 25, reverb: 40, robot: 25, distortion: 30, tone: "muffled", ringFreq: 28 },
-  { id: "robot",    icon: "smart_toy",      color: "#67e8f9", name: "機器人",   pitch: -2,  speed: 0.98, echo: 0,  reverb: 5,  robot: 92, distortion: 12, tone: "radio",   ringFreq: 32 },
-  { id: "alien",    icon: "planet",         color: "#86efac", name: "外星人",   pitch: 4,   speed: 1,    echo: 32, reverb: 22, robot: 55, distortion: 5,  tone: "bright",  ringFreq: 85 },
-  { id: "canyon",   icon: "terrain",        color: "#fdba74", name: "回音山谷", pitch: 0,   speed: 1,    echo: 78, reverb: 55, robot: 0,  distortion: 0,  tone: "natural", ringFreq: 35 },
-  { id: "phone",    icon: "call",           color: "#6ee7b7", name: "電話",     pitch: 0,   speed: 1,    echo: 0,  reverb: 0,  robot: 0,  distortion: 18, tone: "phone",   ringFreq: 35 },
-  { id: "radio",    icon: "radio",          color: "#c4b5fd", name: "廣播主持", pitch: -1,  speed: 1,    echo: 0,  reverb: 10, robot: 0,  distortion: 22, tone: "radio",   ringFreq: 35 },
-  { id: "slowmo",   icon: "slow_motion_video", color: "#7dd3fc", name: "慢動作",   pitch: -5,  speed: 0.62, echo: 10, reverb: 15, robot: 0,  distortion: 0,  tone: "muffled", ringFreq: 35 },
-  { id: "fast",     icon: "rocket_launch",  color: "#fca5a5", name: "快轉",     pitch: 3,   speed: 1.55, echo: 0,  reverb: 0,  robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
+  { id: "chipmunk", icon: "pets",           color: "#fbbf24", name: "花栗鼠",   pitch: 9, formant: 6,   speed: 1.05, echo: 0,  reverb: 8,  robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
+  { id: "cute",     icon: "local_florist",  color: "#f9a8d4", name: "可愛",     pitch: 6, formant: 4, chorus: 22,   speed: 1.02, echo: 0,  reverb: 18, robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
+  { id: "deep",     icon: "man",            color: "#93c5fd", name: "低沉大叔", pitch: -7, formant: -5,  speed: 0.92, echo: 0,  reverb: 12, robot: 0,  distortion: 0,  tone: "muffled", ringFreq: 35 },
+  { id: "demon",    icon: "skull",          color: "#fb7185", name: "惡魔",     pitch: -10, formant: -7, flanger: 28, speed: 0.85, echo: 25, reverb: 40, robot: 25, distortion: 30, tone: "muffled", ringFreq: 28 },
+  { id: "robot",    icon: "smart_toy",      color: "#67e8f9", name: "機器人",   pitch: -2, autotune: 100, autotuneSpeed: 100, bitcrush: 14,  speed: 0.98, echo: 0,  reverb: 5,  robot: 92, distortion: 12, tone: "radio",   ringFreq: 32 },
+  { id: "alien",    icon: "planet",         color: "#86efac", name: "外星人",   pitch: 4, formant: 3, flanger: 62, chorus: 30,   speed: 1,    echo: 32, reverb: 22, robot: 55, distortion: 5,  tone: "bright",  ringFreq: 85 },
+  { id: "canyon",   icon: "terrain",        color: "#fdba74", name: "回音山谷", pitch: 0, chorus: 34,   speed: 1,    echo: 78, reverb: 55, robot: 0,  distortion: 0,  tone: "natural", ringFreq: 35 },
+  { id: "phone",    icon: "call",           color: "#6ee7b7", name: "電話",     pitch: 0, bitcrush: 46,   speed: 1,    echo: 0,  reverb: 0,  robot: 0,  distortion: 18, tone: "phone",   ringFreq: 35 },
+  { id: "radio",    icon: "radio",          color: "#c4b5fd", name: "廣播主持", pitch: -1, formant: -2, bitcrush: 16,  speed: 1,    echo: 0,  reverb: 10, robot: 0,  distortion: 22, tone: "radio",   ringFreq: 35 },
+  { id: "slowmo",   icon: "slow_motion_video", color: "#7dd3fc", name: "慢動作",   pitch: -5, formant: -3,  speed: 0.62, echo: 10, reverb: 15, robot: 0,  distortion: 0,  tone: "muffled", ringFreq: 35 },
+  { id: "fast",     icon: "rocket_launch",  color: "#fca5a5", name: "快轉",     pitch: 3, formant: 3,   speed: 1.55, echo: 0,  reverb: 0,  robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
 ];
 
 const DEFAULT_SETTINGS = {
-  pitch: 0, speed: 1, echo: 0, reverb: 0, robot: 0, distortion: 0,
+  pitch: 0, formant: 0, speed: 1, echo: 0, reverb: 0, robot: 0, distortion: 0,
   eqLow: 0, eqMid: 0, eqHigh: 0, gain: 0, pan: 0, echoTime: 0.27,
+  autotune: 0, autotuneSpeed: 50, autotuneScale: "chromatic",
+  chorus: 0, chorusRate: 0.8, chorusDepth: 50,
+  flanger: 0, flangerRate: 0.25, bitcrush: 0,
   tone: "natural", ringFreq: 35,
 };
 
 const dbFormat = (v) => (v > 0 ? "+" : "") + Number(v).toFixed(1) + " dB";
 const SLIDERS = [
   { key: "pitch",      format: (v) => (v > 0 ? "+" : "") + v + " 半音" },
+  { key: "formant",    format: (v) => (v > 0 ? "+" : "") + v + " 半音" },
   { key: "speed",      format: (v) => Number(v).toFixed(2) + "×" },
   { key: "echo",       format: (v) => v + "%" },
   { key: "reverb",     format: (v) => v + "%" },
@@ -70,6 +74,14 @@ const SLIDERS = [
   { key: "gain",       format: dbFormat },
   { key: "pan",        format: (v) => v == 0 ? "中央" : (v < 0 ? "左 " + Math.abs(v) : "右 " + v) },
   { key: "echoTime",   format: (v) => Number(v).toFixed(2) + " 秒" },
+  { key: "autotune",      format: (v) => v + "%" },
+  { key: "autotuneSpeed", format: (v) => v + "%" },
+  { key: "chorus",        format: (v) => v + "%" },
+  { key: "chorusRate",    format: (v) => Number(v).toFixed(1) + " Hz" },
+  { key: "chorusDepth",   format: (v) => v + "%" },
+  { key: "flanger",       format: (v) => v + "%" },
+  { key: "flangerRate",   format: (v) => Number(v).toFixed(2) + " Hz" },
+  { key: "bitcrush",      format: (v) => v + "%" },
 ];
 
 let ringFreq = 35;           // 機器人環形調變頻率（由預設決定）
@@ -80,7 +92,12 @@ let peaks = null;            // 波形峰值
 let lastProgress = 0;
 
 function readSettings() {
-  const s = { ...DEFAULT_SETTINGS, tone: $("toneSelect").value, ringFreq };
+  const s = {
+    ...DEFAULT_SETTINGS,
+    tone: $("toneSelect").value,
+    autotuneScale: $("autotuneScale").value,
+    ringFreq,
+  };
   for (const { key } of SLIDERS) s[key] = Number($("set-" + key).value);
   return s;
 }
@@ -105,6 +122,7 @@ function applyPreset(preset) {
     $("set-" + key).value = preset[key] != null ? preset[key] : DEFAULT_SETTINGS[key];
   }
   $("toneSelect").value = preset.tone || "natural";
+  $("autotuneScale").value = preset.autotuneScale || DEFAULT_SETTINGS.autotuneScale;
   refreshSliderLabels();
   document.querySelectorAll(".preset").forEach((el) =>
     el.classList.toggle("active", el.dataset.preset === preset.id));
@@ -230,6 +248,7 @@ for (const { key } of SLIDERS) {
   $("set-" + key).addEventListener("input", () => { refreshSliderLabels(); markCustom(); });
 }
 $("toneSelect").addEventListener("change", markCustom);
+$("autotuneScale").addEventListener("change", markCustom);
 $("resetBtn").addEventListener("click", () => applyPreset(PRESETS[0]));
 
 /* 設定保存（只存在這台裝置的瀏覽器） */
@@ -245,6 +264,7 @@ function restoreVoiceSettings() {
     ringFreq = saved.ringFreq || 35;
     for (const { key } of SLIDERS) if (saved[key] != null) $("set-" + key).value = saved[key];
     if (saved.tone) $("toneSelect").value = saved.tone;
+    if (saved.autotuneScale) $("autotuneScale").value = saved.autotuneScale;
     activePresetId = saved.activePresetId || null;
     refreshSliderLabels();
     document.querySelectorAll(".preset").forEach((el) =>
@@ -361,8 +381,56 @@ function buildEffectChain(ctx, settings, destination) {
     head = filter;
   }
 
-  // 機器人：環形調變（dry / wet 混合）
   const oscillators = [];
+
+  // Chorus 合唱：雙短延遲 + LFO 反相調變，加厚聲音
+  const chorusMix = (s.chorus || 0) / 100;
+  if (chorusMix > 0) {
+    const lfo = ctx.createOscillator();
+    lfo.type = "sine";
+    lfo.frequency.value = s.chorusRate || 0.8;
+    const depthSeconds = 0.001 + ((s.chorusDepth || 50) / 100) * 0.006;
+    for (const [baseDelay, sign] of [[0.018, 1], [0.027, -1]]) {
+      const delay = ctx.createDelay(0.1);
+      delay.delayTime.value = baseDelay;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = depthSeconds * sign;
+      lfo.connect(lfoGain);
+      lfoGain.connect(delay.delayTime);
+      const wet = ctx.createGain();
+      wet.gain.value = chorusMix * 0.42;
+      head.connect(delay);
+      delay.connect(wet);
+      wet.connect(master);
+    }
+    oscillators.push(lfo);
+  }
+
+  // Flanger：極短延遲 + 回授，掃頻金屬感
+  const flangerMix = (s.flanger || 0) / 100;
+  if (flangerMix > 0) {
+    const delay = ctx.createDelay(0.05);
+    delay.delayTime.value = 0.0035;
+    const lfo = ctx.createOscillator();
+    lfo.type = "sine";
+    lfo.frequency.value = s.flangerRate || 0.25;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.0018;
+    lfo.connect(lfoGain);
+    lfoGain.connect(delay.delayTime);
+    const feedback = ctx.createGain();
+    feedback.gain.value = flangerMix * 0.55;
+    const wet = ctx.createGain();
+    wet.gain.value = flangerMix * 0.6;
+    head.connect(delay);
+    delay.connect(feedback);
+    feedback.connect(delay);
+    delay.connect(wet);
+    wet.connect(master);
+    oscillators.push(lfo);
+  }
+
+  // 機器人：環形調變（dry / wet 混合）
   const dry = ctx.createGain();
   dry.gain.value = 1 - robot * 0.88;
   head.connect(dry);
@@ -430,7 +498,7 @@ function effectTailSeconds(settings) {
  * 播放／匯出用的完整圖：音檔來源（裁切、淡入淡出、正規化）→ 效果鏈。
  * editor: { trimStart, trimEnd（秒）, fadeIn, fadeOut（秒）, normalizeGain }
  */
-function buildVoiceGraph(ctx, buffer, settings, destination, editor = {}) {
+function buildVoiceGraph(ctx, buffer, settings, destination, editor = {}, insertNodes = []) {
   const s = { ...DEFAULT_SETTINGS, ...settings };
   const playbackRate = Math.pow(2, s.pitch / 12) * s.speed;
   const trimStart = Math.max(0, Math.min(editor.trimStart || 0, buffer.duration - 0.01));
@@ -449,7 +517,12 @@ function buildVoiceGraph(ctx, buffer, settings, destination, editor = {}) {
   source.connect(fadeGain);
 
   const chain = buildEffectChain(ctx, s, destination);
-  fadeGain.connect(chain.input);
+  let head = fadeGain;
+  for (const node of insertNodes) {
+    head.connect(node);
+    head = node;
+  }
+  head.connect(chain.input);
 
   const tail = effectTailSeconds(s);
   return {
@@ -528,6 +601,9 @@ class PitchShifterCore {
     this.hop = fftSize / 4;
     this.ratio = 1;
     this.targetRatio = 1;
+    this.formantRatio = 1;
+    this.targetFormantRatio = 1;
+    this.autotuneRatio = 1;
     this.window = new Float64Array(fftSize);
     for (let i = 0; i < fftSize; i++) {
       this.window[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / fftSize);
@@ -539,6 +615,16 @@ class PitchShifterCore {
     this.envAccum = [];
     this.readyQueue = [];
   }
+  setFormantRatio(ratio) {
+    this.targetFormantRatio = Math.max(0.25, Math.min(4, ratio || 1));
+    if (!this._formantInitialized) {
+      this.formantRatio = this.targetFormantRatio;
+      this._formantInitialized = true;
+    }
+  }
+  setAutotuneRatio(ratio) {
+    this.autotuneRatio = Math.max(0.5, Math.min(2, ratio || 1));
+  }
   setRatio(ratio) {
     // 只設定目標值，實際 ratio 在每幀平滑逼近，避免爆音
     this.targetRatio = Math.max(0.25, Math.min(4, ratio || 1));
@@ -547,6 +633,10 @@ class PitchShifterCore {
   processFrame(frame) {
     this.ratio += (this.targetRatio - this.ratio) * 0.25;
     if (Math.abs(this.targetRatio - this.ratio) < 0.0005) this.ratio = this.targetRatio;
+    this.formantRatio += (this.targetFormantRatio - this.formantRatio) * 0.25;
+    if (Math.abs(this.targetFormantRatio - this.formantRatio) < 0.0005) {
+      this.formantRatio = this.targetFormantRatio;
+    }
     const N = this.fftSize;
     const hop = this.hop;
     const re = new Float64Array(N);
@@ -556,18 +646,52 @@ class PitchShifterCore {
 
     const synthMag = new Float64Array(N / 2 + 1);
     const synthFreq = new Float64Array(N / 2 + 1);
+    const effectiveRatio = this.ratio * this.autotuneRatio;
+
+    // Formant：以 log 頻譜移動平均估計聲道包絡，搬移後與原包絡比值即增益
+    let envelope = null;
+    if (Math.abs(this.formantRatio - 1) > 0.01) {
+      const half = N / 2;
+      const logMag = new Float64Array(half + 2);
+      for (let k = 0; k <= half; k++) {
+        logMag[k + 1] = Math.log(Math.hypot(re[k], im[k]) + 1e-9);
+      }
+      const prefix = new Float64Array(half + 2);
+      for (let k = 0; k <= half; k++) prefix[k + 1] = prefix[k] + logMag[k + 1];
+      const halfWidth = Math.max(4, Math.round(N / 96));
+      envelope = new Float64Array(half + 1);
+      for (let k = 0; k <= half; k++) {
+        const lo = Math.max(0, k - halfWidth);
+        const hi = Math.min(half, k + halfWidth);
+        envelope[k] = Math.exp((prefix[hi + 1] - prefix[lo]) / (hi - lo + 1));
+      }
+    }
+    const envelopeAt = (bin) => {
+      const clamped = Math.max(0, Math.min(N / 2, bin));
+      const lo = Math.floor(clamped);
+      const hi = Math.min(N / 2, lo + 1);
+      return envelope[lo] + (envelope[hi] - envelope[lo]) * (clamped - lo);
+    };
+
     for (let k = 0; k <= N / 2; k++) {
-      const mag = Math.hypot(re[k], im[k]);
+      let mag = Math.hypot(re[k], im[k]);
       const phase = Math.atan2(im[k], re[k]);
       const expected = (2 * Math.PI * hop * k) / N;
       let delta = phase - this.prevPhase[k] - expected;
       delta -= 2 * Math.PI * Math.round(delta / (2 * Math.PI));
       this.prevPhase[k] = phase;
       const trueFreq = (expected + delta) / hop;   // rad / sample
-      const target = Math.round(k * this.ratio);
-      if (target <= N / 2 && mag > synthMag[target]) {
-        synthMag[target] = mag;
-        synthFreq[target] = trueFreq * this.ratio;
+      const target = Math.round(k * effectiveRatio);
+      if (target <= N / 2) {
+        if (envelope) {
+          const gain = Math.max(0.15, Math.min(6,
+            envelopeAt(target / this.formantRatio) / Math.max(envelope[target], 1e-9)));
+          mag *= gain;
+        }
+        if (mag > synthMag[target]) {
+          synthMag[target] = mag;
+          synthFreq[target] = trueFreq * effectiveRatio;
+        }
       }
     }
 
@@ -677,8 +801,181 @@ function estimateLiveLatencyMs(ctx, fftSize) {
 }
 
 let liveWorkletReady = null;
-async function createLivePitchNode(ctx, ratio) {
-  const params = liveParams();
+
+/* =========================================================
+   Autotune：自相關音高偵測 + 音階量化
+   ========================================================= */
+
+const AUTOTUNE_SCALES = {
+  chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  major: [0, 2, 4, 5, 7, 9, 11],          // C 大調
+  minor: [9, 11, 0, 2, 4, 5, 7],          // A 小調
+  pentatonic: [0, 2, 4, 7, 9],            // C 五聲
+};
+
+function quantizeMidi(midi, scaleName) {
+  const scale = AUTOTUNE_SCALES[scaleName] || AUTOTUNE_SCALES.chromatic;
+  let best = Math.round(midi);
+  let bestDistance = Infinity;
+  for (let candidate = Math.floor(midi) - 6; candidate <= Math.ceil(midi) + 6; candidate++) {
+    const pitchClass = ((candidate % 12) + 12) % 12;
+    if (!scale.includes(pitchClass)) continue;
+    const distance = Math.abs(candidate - midi);
+    if (distance < bestDistance) { bestDistance = distance; best = candidate; }
+  }
+  return best;
+}
+
+function estimateF0(samples, sampleRate) {
+  // YIN 演算法：差異函數 + 累積平均正規化
+  let rms = 0;
+  for (let i = 0; i < samples.length; i++) rms += samples[i] * samples[i];
+  rms = Math.sqrt(rms / samples.length);
+  if (rms < 0.01) return 0;
+  const minLag = Math.floor(sampleRate / 1000);
+  const maxLag = Math.min(Math.ceil(sampleRate / 50), samples.length - 2);
+  const windowSize = samples.length - maxLag;
+  if (windowSize < 256) return 0;
+  const diff = new Float64Array(maxLag + 2);
+  for (let lag = 1; lag <= maxLag; lag++) {
+    let sum = 0;
+    for (let i = 0; i < windowSize; i++) {
+      const d = samples[i] - samples[i + lag];
+      sum += d * d;
+    }
+    diff[lag] = sum;
+  }
+  const cmnd = new Float64Array(maxLag + 2);
+  cmnd[0] = 1;
+  let runningSum = 0;
+  for (let lag = 1; lag <= maxLag; lag++) {
+    runningSum += diff[lag];
+    cmnd[lag] = runningSum > 0 ? diff[lag] * lag / runningSum : 1;
+  }
+  let bestLag = -1;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    if (cmnd[lag] < 0.12) {
+      while (lag + 1 <= maxLag && cmnd[lag + 1] < cmnd[lag]) lag++;
+      bestLag = lag;
+      break;
+    }
+  }
+  if (bestLag < 0) {
+    let minValue = Infinity;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      if (cmnd[lag] < minValue) { minValue = cmnd[lag]; bestLag = lag; }
+    }
+    if (minValue > 0.35) return 0;
+  }
+  const alpha = cmnd[bestLag - 1] != null ? cmnd[bestLag - 1] : cmnd[bestLag];
+  const beta = cmnd[bestLag];
+  const gamma = cmnd[bestLag + 1] != null ? cmnd[bestLag + 1] : cmnd[bestLag];
+  const denom = alpha - 2 * beta + gamma;
+  const shift = denom !== 0 ? 0.5 * (alpha - gamma) / denom : 0;
+  return sampleRate / (bestLag + Math.max(-1, Math.min(1, shift)));
+}
+
+class AutotuneCore {
+  constructor(sampleRate) {
+    this.sampleRate = sampleRate;
+    this.ring = new Float32Array(4096);
+    this.writePos = 0;
+    this.sinceAnalysis = 0;
+    this.currentRatio = 1;
+    this.strength = 0;      // 0..1
+    this.speed = 0.5;       // 0..1，1 = 硬調
+    this.scale = "chromatic";
+    this.analysis = new Float32Array(2048);
+  }
+  setParams(params) {
+    if (params.autotune != null) this.strength = Math.max(0, Math.min(1, params.autotune / 100));
+    if (params.autotuneSpeed != null) this.speed = Math.max(0, Math.min(1, params.autotuneSpeed / 100));
+    if (params.autotuneScale) this.scale = params.autotuneScale;
+  }
+  process(input) {
+    if (this.strength <= 0) { this.currentRatio = 1; return 1; }
+    for (let i = 0; i < input.length; i++) {
+      this.ring[this.writePos] = input[i];
+      this.writePos = (this.writePos + 1) % this.ring.length;
+    }
+    this.sinceAnalysis += input.length;
+    if (this.sinceAnalysis >= 512) {
+      this.sinceAnalysis = 0;
+      const size = this.analysis.length;
+      for (let i = 0; i < size; i++) {
+        this.analysis[i] = this.ring[(this.writePos - size + i + this.ring.length * 2) % this.ring.length];
+      }
+      const f0 = estimateF0(this.analysis, this.sampleRate);
+      if (f0 > 0) {
+        const midi = 69 + 12 * Math.log2(f0 / 440);
+        const targetMidi = quantizeMidi(midi, this.scale);
+        const fullRatio = Math.pow(2, (targetMidi - midi) / 12);
+        const desired = Math.pow(fullRatio, this.strength);
+        const coeff = 0.03 + 0.97 * this.speed * this.speed;
+        this.currentRatio += (desired - this.currentRatio) * coeff;
+      } else {
+        this.currentRatio += (1 - this.currentRatio) * 0.05;
+      }
+    }
+    return this.currentRatio;
+  }
+}
+
+/* =========================================================
+   Bitcrusher：位元量化 + 取樣保持
+   ========================================================= */
+
+class BitcrusherCore {
+  constructor() {
+    this.amount = 0;
+    this.held = 0;
+    this.counter = 0;
+  }
+  setAmount(amount) {
+    this.amount = Math.max(0, Math.min(100, amount || 0));
+  }
+  process(input, output) {
+    if (this.amount <= 0) { output.set(input); return; }
+    const t = this.amount / 100;
+    const bits = Math.max(2, Math.round(16 - t * 13));        // 16 → 3 bit
+    const levels = Math.pow(2, bits - 1);
+    const hold = Math.max(1, Math.round(1 + t * t * 31));     // 1 → 32 取樣保持
+    for (let i = 0; i < input.length; i++) {
+      if (this.counter <= 0) {
+        this.held = Math.round(input[i] * levels) / levels;
+        this.counter = hold;
+      }
+      this.counter--;
+      output[i] = this.held;
+    }
+  }
+}
+
+function createBitcrushNode(ctx, amount) {
+  if (!ctx.createScriptProcessor) return null;
+  const cores = [new BitcrusherCore(), new BitcrusherCore()];
+  cores.forEach((c) => c.setAmount(amount));
+  const node = ctx.createScriptProcessor(1024, 2, 2);
+  node.onaudioprocess = (e) => {
+    for (let ch = 0; ch < 2; ch++) {
+      cores[ch].process(
+        e.inputBuffer.getChannelData(Math.min(ch, e.inputBuffer.numberOfChannels - 1)),
+        e.outputBuffer.getChannelData(ch));
+    }
+  };
+  node.setAmount = (next) => cores.forEach((c) => c.setAmount(next));
+  return node;
+}
+
+async function createLivePitchNode(ctx, ratio, fxSettings) {
+  const fx = fxSettings || readSettings();
+  const params = {
+    ...liveParams(),
+    formantRatio: Math.pow(2, (fx.formant || 0) / 12),
+    autotune: fx.autotune || 0,
+    autotuneSpeed: fx.autotuneSpeed != null ? fx.autotuneSpeed : 50,
+    autotuneScale: fx.autotuneScale || "chromatic",
+  };
   // 優先使用 AudioWorklet（音訊執行緒，低延遲且不卡畫面）
   if (ctx.audioWorklet && window.AudioWorkletNode) {
     try {
@@ -687,19 +984,28 @@ async function createLivePitchNode(ctx, ratio) {
           fftInPlace.toString(),
           PitchShifterCore.toString(),
           GateAgcCore.toString(),
+          "const AUTOTUNE_SCALES = " + JSON.stringify(AUTOTUNE_SCALES) + ";",
+          quantizeMidi.toString(),
+          estimateF0.toString(),
+          AutotuneCore.toString(),
           `class SolovLiveProcessor extends AudioWorkletProcessor {
              constructor(options) {
                super();
                const p = options.processorOptions;
                this.core = new PitchShifterCore(sampleRate, p.fftSize);
                this.core.setRatio(p.ratio);
+               this.core.setFormantRatio(p.formantRatio);
                this.gate = new GateAgcCore(sampleRate);
                this.gate.setParams(p);
+               this.autotune = new AutotuneCore(sampleRate);
+               this.autotune.setParams(p);
                this.tmp = new Float32Array(128);
                this.port.onmessage = (e) => {
                  const data = e.data || {};
                  if (data.ratio != null) this.core.setRatio(data.ratio);
+                 if (data.formantRatio != null) this.core.setFormantRatio(data.formantRatio);
                  this.gate.setParams(data);
+                 this.autotune.setParams(data);
                };
              }
              process(inputs, outputs) {
@@ -708,6 +1014,7 @@ async function createLivePitchNode(ctx, ratio) {
                if (!input) { output.fill(0); return true; }
                if (this.tmp.length !== input.length) this.tmp = new Float32Array(input.length);
                this.gate.process(input, this.tmp);
+               this.core.setAutotuneRatio(this.autotune.process(this.tmp));
                this.core.process(this.tmp, output);
                for (let ch = 1; ch < outputs[0].length; ch++) outputs[0][ch].set(output);
                return true;
@@ -737,18 +1044,24 @@ async function createLivePitchNode(ctx, ratio) {
   if (!ctx.createScriptProcessor) return null;
   const core = new PitchShifterCore(ctx.sampleRate, params.fftSize);
   core.setRatio(ratio);
+  core.setFormantRatio(params.formantRatio);
   const gate = new GateAgcCore(ctx.sampleRate);
   gate.setParams(params);
+  const autotune = new AutotuneCore(ctx.sampleRate);
+  autotune.setParams(params);
   const node = ctx.createScriptProcessor(512, 1, 1);
   const tmp = new Float32Array(512);
   node.onaudioprocess = (e) => {
     gate.process(e.inputBuffer.getChannelData(0), tmp);
+    core.setAutotuneRatio(autotune.process(tmp));
     core.process(tmp, e.outputBuffer.getChannelData(0));
   };
   node.isWorklet = false;
   node.setLiveParams = (next) => {
     if (next.ratio != null) core.setRatio(next.ratio);
+    if (next.formantRatio != null) core.setFormantRatio(next.formantRatio);
     gate.setParams(next);
+    autotune.setParams(next);
   };
   return node;
 }
@@ -816,17 +1129,26 @@ function scheduleLiveUpdate() {
   if (!liveState) return;
   const settings = readSettings();
   if (liveState.pitchNode && liveState.pitchNode.setLiveParams) {
-    liveState.pitchNode.setLiveParams({ ratio: Math.pow(2, settings.pitch / 12) });
+    liveState.pitchNode.setLiveParams({
+      ratio: Math.pow(2, settings.pitch / 12),
+      formantRatio: Math.pow(2, settings.formant / 12),
+      autotune: settings.autotune,
+      autotuneSpeed: settings.autotuneSpeed,
+      autotuneScale: settings.autotuneScale,
+    });
+  }
+  if (liveState.bitcrushNode && liveState.bitcrushNode.setAmount) {
+    liveState.bitcrushNode.setAmount(settings.bitcrush);
   }
   clearTimeout(liveRebuildTimer);
   liveRebuildTimer = setTimeout(() => {
     if (!liveState) return;
     const ctx = getAudioContext();
-    try { liveState.pitchGain.disconnect(); } catch (_) {}
+    try { liveState.bitcrushNode.disconnect(); } catch (_) {}
     liveState.chain.stopOscillators();
     liveState.chain.disconnect();
     liveState.chain = buildEffectChain(ctx, readSettings(), ctx.destination);
-    liveState.pitchGain.connect(liveState.chain.input);
+    liveState.bitcrushNode.connect(liveState.chain.input);
     liveState.chain.startOscillators();
   }, 180);
 }
@@ -855,11 +1177,13 @@ async function startMonitor() {
     || ctx.createGain();
   const chain = buildEffectChain(ctx, settings, ctx.destination);
   const pitchGain = ctx.createGain();
+  const bitcrushNode = createBitcrushNode(ctx, settings.bitcrush) || ctx.createGain();
   source.connect(pitchNode);
   pitchNode.connect(pitchGain);
-  pitchGain.connect(chain.input);
+  pitchGain.connect(bitcrushNode);
+  bitcrushNode.connect(chain.input);
   chain.startOscillators();
-  liveState = { stream, source, pitchNode, pitchGain, chain };
+  liveState = { stream, source, pitchNode, pitchGain, bitcrushNode, chain };
 
   $("monitorBtn").classList.add("active");
   $("monitorBtn").innerHTML = iconUse("headphones") + "停止即時監聽";
@@ -880,6 +1204,7 @@ function stopMonitor() {
   try { liveState.source.disconnect(); } catch (_) {}
   try { liveState.pitchNode.disconnect(); } catch (_) {}
   try { liveState.pitchGain.disconnect(); } catch (_) {}
+  try { liveState.bitcrushNode.disconnect(); } catch (_) {}
   liveState.chain.stopOscillators();
   liveState.chain.disconnect();
   liveState.stream.getTracks().forEach((track) => track.stop());
@@ -1489,13 +1814,23 @@ function stopPlayback() {
   $("stopBtn").disabled = true;
 }
 
-function playWithSettings(settings, label, editorOptions) {
+async function playWithSettings(settings, label, editorOptions) {
   if (!audioBuffer) return;
   stopPlayback();
   const ctx = getAudioContext();
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  const insertNodes = [];
+  if (s.formant || s.autotune) {
+    const node = await createLivePitchNode(ctx, 1, s);
+    if (node) insertNodes.push(node);
+  }
+  if (s.bitcrush) {
+    const node = createBitcrushNode(ctx, s.bitcrush);
+    if (node) insertNodes.push(node);
+  }
   const graph = buildVoiceGraph(
     ctx, audioBuffer, settings, ctx.destination,
-    editorOptions || getEditorOptions());
+    editorOptions || getEditorOptions(), insertNodes);
   currentGraph = graph;
   const startedAt = ctx.currentTime + 0.03;
   graph.start(startedAt);
@@ -1691,7 +2026,73 @@ async function renderOffline(settings) {
   const offline = new OfflineAudioContext(channels, frames, sampleRate);
   const graph = buildVoiceGraph(offline, audioBuffer, s, offline.destination, editor);
   graph.start(0);
-  return offline.startRendering();
+  const rendered = await offline.startRendering();
+  return processBufferFx(rendered, s);
+}
+
+/* 匯出後處理：Formant / Autotune（相位聲碼器核心）與 Bitcrusher */
+function processBufferFx(buffer, settings) {
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  if (!s.formant && !s.autotune && !s.bitcrush) return buffer;
+  const channels = buffer.numberOfChannels;
+  const length = buffer.length;
+  const chunkSize = 1024;
+  const fftSize = 2048;
+  const useVocoder = Boolean(s.formant || s.autotune);
+  const cores = [];
+  const crushers = [];
+  for (let ch = 0; ch < channels; ch++) {
+    if (useVocoder) {
+      const core = new PitchShifterCore(buffer.sampleRate, fftSize);
+      core.setRatio(1);
+      core.setFormantRatio(Math.pow(2, s.formant / 12));
+      cores.push(core);
+    }
+    const crusher = new BitcrusherCore();
+    crusher.setAmount(s.bitcrush);
+    crushers.push(crusher);
+  }
+  const autotune = new AutotuneCore(buffer.sampleRate);
+  autotune.setParams(s);
+  const outputs = [];
+  for (let ch = 0; ch < channels; ch++) outputs.push(new Float32Array(length));
+  const offset = useVocoder ? fftSize : 0;   // 補償聲碼器延遲
+  const total = length + offset + chunkSize;
+  const inChunk = new Float32Array(chunkSize);
+  const midChunk = new Float32Array(chunkSize);
+  const outChunk = new Float32Array(chunkSize);
+  for (let pos = 0; pos < total; pos += chunkSize) {
+    const n = Math.min(chunkSize, total - pos);
+    if (s.autotune) {
+      const src = buffer.getChannelData(0);
+      inChunk.fill(0);
+      for (let i = 0; i < n && pos + i < length; i++) inChunk[i] = src[pos + i];
+      const ratio = autotune.process(inChunk.subarray(0, n));
+      cores.forEach((core) => core.setAutotuneRatio(ratio));
+    }
+    for (let ch = 0; ch < channels; ch++) {
+      const src = buffer.getChannelData(ch);
+      inChunk.fill(0);
+      for (let i = 0; i < n && pos + i < length; i++) inChunk[i] = src[pos + i];
+      let stage = inChunk;
+      if (useVocoder) {
+        cores[ch].process(inChunk, midChunk);
+        stage = midChunk;
+      }
+      crushers[ch].process(stage, outChunk);
+      for (let i = 0; i < n; i++) {
+        const outPos = pos + i - offset;
+        if (outPos >= 0 && outPos < length) outputs[ch][outPos] = outChunk[i];
+      }
+    }
+  }
+  return {
+    numberOfChannels: channels,
+    sampleRate: buffer.sampleRate,
+    length,
+    duration: length / buffer.sampleRate,
+    getChannelData: (ch) => outputs[ch],
+  };
 }
 
 function activePresetName() {
