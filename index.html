@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Solov Voice Changer — 在瀏覽器裡錄音變聲、下載 WAV，並把文字轉成語音。音檔不會上傳到伺服器。" />
+  <meta name="theme-color" content="#0b0a1a" />
+  <title>Solov Voice Changer｜變聲器 × 文字轉語音</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <header class="site-header">
+    <div class="brand">
+      <div class="logo-orb" aria-hidden="true"><span class="logo-bars"><i></i><i></i><i></i><i></i></span></div>
+      <div>
+        <h1>Solov <span>Voice Changer</span></h1>
+        <p>變聲器 × 文字轉語音</p>
+      </div>
+    </div>
+    <p class="privacy-badge">🔒 完全在瀏覽器運行 · 音檔不上傳</p>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" role="tablist" aria-label="功能切換">
+      <button id="tabVoice" class="tab active" role="tab" aria-selected="true" aria-controls="panelVoice">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm7-3a7 7 0 0 1-14 0H3a9 9 0 0 0 8 8.94V23h2v-2.06A9 9 0 0 0 21 12h-2Z"/></svg>
+        變聲器
+      </button>
+      <button id="tabTts" class="tab" role="tab" aria-selected="false" aria-controls="panelTts">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4ZM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z"/></svg>
+        文字轉語音
+      </button>
+    </nav>
+
+    <!-- ============ 變聲器 ============ -->
+    <section id="panelVoice" role="tabpanel" aria-labelledby="tabVoice">
+      <div class="grid">
+        <div class="card">
+          <h2><span class="step">1</span> 錄音或上傳聲音</h2>
+
+          <button id="recordBtn" class="record-btn" type="button">
+            <span class="record-dot" aria-hidden="true"></span>
+            <span id="recordLabel">開始錄音</span>
+            <span id="recordTimer" class="record-timer">00:00</span>
+          </button>
+          <div class="level-track" aria-hidden="true"><div id="levelBar" class="level-bar"></div></div>
+          <p class="hint">錄音需要麥克風權限（HTTPS 或 localhost）。建議錄 5 分鐘以內，效果最穩定。</p>
+
+          <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="上傳音檔">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 4h-3v6h-2V7H8l4-4ZM5 15h2v4h10v-4h2v6H5v-6Z"/></svg>
+            <p><strong>拖放音檔到這裡</strong>，或點一下選擇檔案</p>
+            <p class="hint">支援 MP3、WAV、M4A、OGG、WebM 等瀏覽器可解碼的格式</p>
+            <input id="fileInput" type="file" accept="audio/*" hidden />
+          </div>
+
+          <p id="sourceInfo" class="source-info">尚未載入聲音 — 先錄一段，或上傳音檔。</p>
+          <canvas id="waveform" class="waveform" height="96" aria-label="聲音波形"></canvas>
+          <div class="progress-track" aria-hidden="true"><div id="progressBar" class="progress-bar"></div></div>
+          <p id="playbackStatus" class="status" role="status"></p>
+
+          <div class="actions">
+            <button id="playOriginalBtn" class="btn btn-ghost" type="button" disabled>▶ 原聲</button>
+            <button id="playTransformedBtn" class="btn btn-primary" type="button" disabled>▶ 播放變聲</button>
+            <button id="stopBtn" class="btn btn-ghost" type="button" disabled>■ 停止</button>
+            <button id="downloadBtn" class="btn btn-accent" type="button" disabled>⬇ 下載 WAV</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span class="step">2</span> 選一個聲音，或自己調</h2>
+          <div id="presetGrid" class="preset-grid"></div>
+
+          <div class="sliders">
+            <label class="slider-row">
+              <span>音調 <output id="val-pitch"></output></span>
+              <input id="set-pitch" type="range" min="-12" max="12" step="1" value="0" />
+            </label>
+            <label class="slider-row">
+              <span>速度 <output id="val-speed"></output></span>
+              <input id="set-speed" type="range" min="0.5" max="1.8" step="0.01" value="1" />
+            </label>
+            <label class="slider-row">
+              <span>回音 <output id="val-echo"></output></span>
+              <input id="set-echo" type="range" min="0" max="100" step="1" value="0" />
+            </label>
+            <label class="slider-row">
+              <span>混響 <output id="val-reverb"></output></span>
+              <input id="set-reverb" type="range" min="0" max="100" step="1" value="0" />
+            </label>
+            <label class="slider-row">
+              <span>機器人 <output id="val-robot"></output></span>
+              <input id="set-robot" type="range" min="0" max="100" step="1" value="0" />
+            </label>
+            <label class="slider-row">
+              <span>失真 <output id="val-distortion"></output></span>
+              <input id="set-distortion" type="range" min="0" max="100" step="1" value="0" />
+            </label>
+            <label class="slider-row">
+              <span>音色</span>
+              <select id="toneSelect">
+                <option value="natural">自然</option>
+                <option value="bright">明亮</option>
+                <option value="muffled">悶沉</option>
+                <option value="phone">電話</option>
+                <option value="radio">廣播</option>
+              </select>
+            </label>
+          </div>
+
+          <button id="resetBtn" class="btn btn-ghost btn-small" type="button">重設所有效果</button>
+          <p class="hint">小提醒：調整參數後，重新按「播放變聲」就會套用新效果；下載的 WAV 會包含回音與混響的尾音。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 文字轉語音 ============ -->
+    <section id="panelTts" role="tabpanel" aria-labelledby="tabTts" hidden>
+      <div class="grid">
+        <div class="card">
+          <h2><span class="step">1</span> 輸入文字</h2>
+          <textarea id="ttsText" rows="9" maxlength="5000"
+            placeholder="在這裡輸入想朗讀的文字……">你好，我是索羅維亞。歡迎使用 Solov Voice Changer，這裡可以把文字變成語音，也可以錄下你的聲音，變成機器人、花栗鼠，或是低沉的大叔。</textarea>
+          <div class="textarea-meta">
+            <span id="charCount">0 / 5000 字</span>
+            <button id="clearTextBtn" class="btn btn-ghost btn-small" type="button">清除</button>
+          </div>
+          <div class="chips" aria-label="範例文字">
+            <button type="button" class="chip" data-example="各位旅客請注意，前往月球的班機即將起飛，請繫好安全帶，祝您旅途愉快。">✈️ 機場廣播</button>
+            <button type="button" class="chip" data-example="從前從前，在一個神秘的箱子裡，住著一顆會說話的圓球。每當夜幕低垂，它就會輕輕地唱起歌來。">📖 睡前故事</button>
+            <button type="button" class="chip" data-example="Hello, welcome to Solov Voice Changer. Type anything here and I will read it out loud for you.">🇬🇧 English</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span class="step">2</span> 選聲音並朗讀</h2>
+          <label class="field">
+            <span>語音 <small id="voiceCount"></small></span>
+            <select id="voiceSelect"><option value="">載入語音中…</option></select>
+          </label>
+
+          <div class="sliders">
+            <label class="slider-row">
+              <span>語速 <output id="val-ttsRate"></output></span>
+              <input id="ttsRate" type="range" min="0.5" max="2" step="0.05" value="1" />
+            </label>
+            <label class="slider-row">
+              <span>音調 <output id="val-ttsPitch"></output></span>
+              <input id="ttsPitch" type="range" min="0.5" max="2" step="0.05" value="1" />
+            </label>
+            <label class="slider-row">
+              <span>音量 <output id="val-ttsVolume"></output></span>
+              <input id="ttsVolume" type="range" min="0" max="1" step="0.05" value="1" />
+            </label>
+          </div>
+
+          <div class="actions">
+            <button id="speakBtn" class="btn btn-primary" type="button">▶ 開始朗讀</button>
+            <button id="pauseBtn" class="btn btn-ghost" type="button" disabled>⏸ 暫停</button>
+            <button id="stopTtsBtn" class="btn btn-ghost" type="button" disabled>■ 停止</button>
+          </div>
+          <p id="ttsStatus" class="status" role="status"></p>
+          <p class="hint">語音由你的裝置與瀏覽器提供，不同裝置可選的聲音會不一樣；中文語音通常會排在清單最前面。瀏覽器不允許擷取朗讀的音訊，所以這裡無法直接下載語音檔。</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>Solov Voice Changer · 使用 Web Audio API 與 Speech Synthesis，錄音與變聲都在你的裝置上完成。</p>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

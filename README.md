@@ -1,0 +1,64 @@
+# Solov Voice Changer
+
+變聲器 × 文字轉語音網站。純前端、零後端：錄音、變聲與朗讀全部在瀏覽器本機完成，音檔不會上傳到任何伺服器。
+
+**線上使用：** https://c112a002.github.io/Solov-Voice-Changer/
+
+## 功能
+
+### 🎙️ 變聲器
+- **錄音**：使用麥克風直接錄音，附即時音量表與計時
+- **上傳音檔**：拖放或選擇 MP3、WAV、M4A、OGG、WebM 等檔案
+- **12 種預設聲音**：原聲、花栗鼠、可愛、低沉大叔、惡魔、機器人、外星人、回音山谷、電話、廣播主持、慢動作、快轉
+- **手動調整**：音調（±12 半音）、速度、回音、混響、機器人（環形調變）、失真，以及自然／明亮／悶沉／電話／廣播五種音色
+- **波形顯示**與播放進度，聽到的效果與下載的一致
+- **下載 WAV**：以 OfflineAudioContext 離線渲染，包含回音與混響尾音
+
+### 🔊 文字轉語音
+- 使用瀏覽器的 Speech Synthesis 朗讀文字（最長 5000 字，自動分段避免中斷）
+- 可選裝置上的所有語音，中文語音自動排在最前面
+- 調整語速、音調、音量，支援暫停／繼續／停止
+- 範例文字一鍵填入，草稿自動保存在瀏覽器
+
+## 技術
+
+| 項目 | 說明 |
+| --- | --- |
+| 架構 | 純 HTML / CSS / JavaScript，無框架、無外部資源 |
+| 變聲 | Web Audio API：`playbackRate` 變調、WaveShaper 失真、BiquadFilter 音色、環形調變、Delay 回音、Convolver 混響、DynamicsCompressor 防爆音 |
+| 錄音 | `getUserMedia` + `MediaRecorder`（依瀏覽器自動選擇 WebM/Opus 或 MP4） |
+| 朗讀 | `speechSynthesis`，長文自動切段排隊 |
+| 下載 | `OfflineAudioContext` 渲染後編碼為 16-bit PCM WAV |
+
+## 本機執行
+
+麥克風錄音需要安全環境（HTTPS 或 localhost），直接用 `file://` 開啟時錄音會被瀏覽器擋下，其他功能仍可使用。
+
+```bash
+# 任選一種，在專案根目錄執行
+python3 -m http.server 8000
+# 或
+npx serve .
+```
+
+然後開啟 http://localhost:8000
+
+## 瀏覽器支援
+
+- Chrome / Edge：完整支援
+- Safari（macOS / iOS）：支援錄音（MP4）、變聲與朗讀；可選語音依系統而定
+- Firefox：支援變聲與朗讀，錄音格式依版本而定
+
+## 隱私
+
+- 錄音與上傳的音檔只存在於瀏覽器記憶體，不會上傳
+- 效果設定、朗讀草稿與語音選擇保存在瀏覽器的 `localStorage`，清除瀏覽資料即可刪除
+
+## 檔案
+
+```
+index.html    頁面結構
+styles.css    樣式
+app.js        變聲器與文字轉語音邏輯
+favicon.svg   網站圖示
+```
