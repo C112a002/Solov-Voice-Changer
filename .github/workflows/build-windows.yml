@@ -1,0 +1,52 @@
+name: Build Windows x64 App
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows x64 (installer + portable)
+        working-directory: desktop
+        run: npm run dist
+
+      - name: List build output
+        shell: pwsh
+        run: Get-ChildItem desktop/dist -Filter *.exe | Format-Table Name, Length
+
+      - name: Publish to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = "${{ inputs.version }}"
+          $tag = "desktop-v$version"
+          $notes = "Solov Voice Changer Windows x64 桌面版 v$version`n`n" +
+                   "- Solov-Voice-Changer-Setup-x64.exe：安裝版（建議）`n" +
+                   "- Solov-Voice-Changer-Portable-x64.exe：免安裝版，下載後直接執行`n`n" +
+                   "包含變聲器、文字轉語音與 AI 聲音克隆（自訂 API 與模型）。" +
+                   "未經程式碼簽章，Windows SmartScreen 可能跳出提醒，點「其他資訊 → 仍要執行」即可。"
+          gh release create $tag --title "Solov Voice Changer Windows x64 v$version" --notes $notes `
+            desktop/dist/Solov-Voice-Changer-Setup-x64.exe `
+            desktop/dist/Solov-Voice-Changer-Portable-x64.exe
