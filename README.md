@@ -6,7 +6,7 @@
 
 ## 功能
 
-### 🎙️ 變聲器
+### 變聲器
 - **錄音**：使用麥克風直接錄音，附即時音量表與計時
 - **上傳音檔**：拖放或選擇 MP3、WAV、M4A、OGG、WebM 等檔案
 - **12 種預設聲音**：原聲、花栗鼠、可愛、低沉大叔、惡魔、機器人、外星人、回音山谷、電話、廣播主持、慢動作、快轉
@@ -14,7 +14,7 @@
 - **波形顯示**與播放進度，聽到的效果與下載的一致
 - **下載 WAV**：以 OfflineAudioContext 離線渲染，包含回音與混響尾音
 
-### 🔊 文字轉語音
+### 文字轉語音
 - 使用瀏覽器的 Speech Synthesis 朗讀文字（最長 5000 字，自動分段避免中斷）
 - 可選裝置上的所有語音，中文語音自動排在最前面
 - 調整語速、音調、音量，支援暫停／繼續／停止
@@ -24,7 +24,8 @@
 
 | 項目 | 說明 |
 | --- | --- |
-| 架構 | 純 HTML / CSS / JavaScript，無框架、無外部資源 |
+| 架構 | 純 HTML / CSS / JavaScript，無框架、無外部資源（圖示已內嵌） |
+| 圖示 | Google Material Symbols Rounded，Apache License 2.0，可免費商用 |
 | 變聲 | Web Audio API：`playbackRate` 變調、WaveShaper 失真、BiquadFilter 音色、環形調變、Delay 回音、Convolver 混響、DynamicsCompressor 防爆音 |
 | 錄音 | `getUserMedia` + `MediaRecorder`（依瀏覽器自動選擇 WebM/Opus 或 MP4） |
 | 朗讀 | `speechSynthesis`，長文自動切段排隊 |
@@ -54,6 +55,10 @@ npx serve .
 - 錄音與上傳的音檔只存在於瀏覽器記憶體，不會上傳
 - 效果設定、朗讀草稿與語音選擇保存在瀏覽器的 `localStorage`，清除瀏覽資料即可刪除
 
+## 圖示授權
+
+網站圖示來自 [Google Fonts Icons](https://fonts.google.com/icons) 的 [Material Symbols](https://github.com/google/material-design-icons)，以 Apache License 2.0 授權，可免費使用於商業產品，修改與再散布亦可。授權全文附於 `licenses/Material-Symbols-Apache-2.0.txt`。
+
 ## 檔案
 
 ```
@@ -61,4 +66,5 @@ index.html    頁面結構
 styles.css    樣式
 app.js        變聲器與文字轉語音邏輯
 favicon.svg   網站圖示
+licenses/     第三方授權文件（Material Symbols，Apache 2.0）
 ```

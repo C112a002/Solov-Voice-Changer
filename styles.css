@@ -58,6 +58,7 @@ body {
 @media (prefers-reduced-motion: reduce) { .logo-bars i { animation: none; } }
 
 .privacy-badge {
+  display: inline-flex; align-items: center; gap: 7px;
   margin: 0; padding: 8px 14px; border-radius: 999px; font-size: 13px; color: var(--muted);
   border: 1px solid var(--card-border); background: var(--card);
 }
@@ -72,7 +73,7 @@ body {
   background: transparent; color: var(--muted); font: inherit; font-size: 17px; font-weight: 600;
   transition: background 0.2s, color 0.2s;
 }
-.tab svg { width: 21px; height: 21px; fill: currentColor; }
+.tab .icon { width: 21px; height: 21px; }
 .tab.active { background: linear-gradient(120deg, var(--accent), #5b3df0); color: #fff; box-shadow: 0 6px 20px rgba(124,92,255,0.45); }
 .tab:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .drop-zone:focus-visible {
   outline: 2px solid var(--accent-2); outline-offset: 2px;
@@ -119,7 +120,7 @@ body {
   margin-top: 18px; padding: 22px 16px; text-align: center; cursor: pointer;
   border: 1.5px dashed rgba(255,255,255,0.28); border-radius: 15px; transition: border-color 0.2s, background 0.2s;
 }
-.drop-zone svg { width: 30px; height: 30px; fill: var(--accent-2); }
+.drop-zone .icon { width: 36px; height: 36px; color: var(--accent-2); }
 .drop-zone p { margin: 6px 0 0; }
 .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent-2); background: rgba(34, 211, 238, 0.07); }
 
@@ -129,6 +130,7 @@ body {
 /* 按鈕 */
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   padding: 12px 18px; border-radius: 12px; border: 1px solid var(--card-border);
   font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; color: var(--text);
   background: rgba(255,255,255,0.07); transition: filter 0.15s, transform 0.15s;
@@ -149,7 +151,8 @@ body {
   transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
 .preset:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.35); }
-.preset .preset-icon { display: block; font-size: 24px; line-height: 1.25; }
+.preset .preset-icon { display: grid; place-items: center; height: 36px; }
+.preset .preset-icon .icon { width: 30px; height: 30px; fill: var(--icon-color, var(--accent-2)); }
 .preset .preset-name { display: block; font-size: 14px; font-weight: 600; margin-top: 2px; }
 .preset.active { background: rgba(124, 92, 255, 0.22); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 
@@ -173,9 +176,16 @@ textarea { resize: vertical; min-height: 150px; line-height: 1.7; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .chip {
+  display: inline-flex; align-items: center; gap: 7px;
   padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 13.5px;
   background: rgba(255,255,255,0.06); border: 1px solid var(--card-border); color: var(--text);
 }
 .chip:hover { border-color: var(--accent-2); }
 
 .site-footer { text-align: center; color: var(--muted); font-size: 13px; padding: 30px 0 42px; }
+.site-footer p { margin: 4px 0; }
+.site-footer a { color: var(--accent-2); }
+
+/* Material Symbols 圖示 */
+.icon { width: 1.15em; height: 1.15em; fill: currentColor; flex: none; }
+.icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }

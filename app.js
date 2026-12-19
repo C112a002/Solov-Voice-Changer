@@ -8,6 +8,9 @@
 
 const $ = (id) => document.getElementById(id);
 
+/* Material Symbols 圖示（定義在 index.html 的 SVG sprite） */
+const iconUse = (name) => `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
+
 /* ---------------- 分頁切換 ---------------- */
 const tabs = [
   { tab: $("tabVoice"), panel: $("panelVoice"), hash: "voice" },
@@ -31,18 +34,18 @@ if (location.hash === "#tts") activateTab(1, false);
    ========================================================= */
 
 const PRESETS = [
-  { id: "original", icon: "🎙️", name: "原聲",     pitch: 0,   speed: 1,    echo: 0,  reverb: 0,  robot: 0,  distortion: 0,  tone: "natural", ringFreq: 35 },
-  { id: "chipmunk", icon: "🐿️", name: "花栗鼠",   pitch: 9,   speed: 1.05, echo: 0,  reverb: 8,  robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
-  { id: "cute",     icon: "🌸", name: "可愛",     pitch: 6,   speed: 1.02, echo: 0,  reverb: 18, robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
-  { id: "deep",     icon: "🎩", name: "低沉大叔", pitch: -7,  speed: 0.92, echo: 0,  reverb: 12, robot: 0,  distortion: 0,  tone: "muffled", ringFreq: 35 },
-  { id: "demon",    icon: "😈", name: "惡魔",     pitch: -10, speed: 0.85, echo: 25, reverb: 40, robot: 25, distortion: 30, tone: "muffled", ringFreq: 28 },
-  { id: "robot",    icon: "🤖", name: "機器人",   pitch: -2,  speed: 0.98, echo: 0,  reverb: 5,  robot: 92, distortion: 12, tone: "radio",   ringFreq: 32 },
-  { id: "alien",    icon: "👽", name: "外星人",   pitch: 4,   speed: 1,    echo: 32, reverb: 22, robot: 55, distortion: 5,  tone: "bright",  ringFreq: 85 },
-  { id: "canyon",   icon: "🏔️", name: "回音山谷", pitch: 0,   speed: 1,    echo: 78, reverb: 55, robot: 0,  distortion: 0,  tone: "natural", ringFreq: 35 },
-  { id: "phone",    icon: "☎️", name: "電話",     pitch: 0,   speed: 1,    echo: 0,  reverb: 0,  robot: 0,  distortion: 18, tone: "phone",   ringFreq: 35 },
-  { id: "radio",    icon: "📻", name: "廣播主持", pitch: -1,  speed: 1,    echo: 0,  reverb: 10, robot: 0,  distortion: 22, tone: "radio",   ringFreq: 35 },
-  { id: "slowmo",   icon: "🐢", name: "慢動作",   pitch: -5,  speed: 0.62, echo: 10, reverb: 15, robot: 0,  distortion: 0,  tone: "muffled", ringFreq: 35 },
-  { id: "fast",     icon: "🚀", name: "快轉",     pitch: 3,   speed: 1.55, echo: 0,  reverb: 0,  robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
+  { id: "original", icon: "mic",            color: "#a5b4fc", name: "原聲",     pitch: 0,   speed: 1,    echo: 0,  reverb: 0,  robot: 0,  distortion: 0,  tone: "natural", ringFreq: 35 },
+  { id: "chipmunk", icon: "pets",           color: "#fbbf24", name: "花栗鼠",   pitch: 9,   speed: 1.05, echo: 0,  reverb: 8,  robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
+  { id: "cute",     icon: "local_florist",  color: "#f9a8d4", name: "可愛",     pitch: 6,   speed: 1.02, echo: 0,  reverb: 18, robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
+  { id: "deep",     icon: "man",            color: "#93c5fd", name: "低沉大叔", pitch: -7,  speed: 0.92, echo: 0,  reverb: 12, robot: 0,  distortion: 0,  tone: "muffled", ringFreq: 35 },
+  { id: "demon",    icon: "skull",          color: "#fb7185", name: "惡魔",     pitch: -10, speed: 0.85, echo: 25, reverb: 40, robot: 25, distortion: 30, tone: "muffled", ringFreq: 28 },
+  { id: "robot",    icon: "smart_toy",      color: "#67e8f9", name: "機器人",   pitch: -2,  speed: 0.98, echo: 0,  reverb: 5,  robot: 92, distortion: 12, tone: "radio",   ringFreq: 32 },
+  { id: "alien",    icon: "planet",         color: "#86efac", name: "外星人",   pitch: 4,   speed: 1,    echo: 32, reverb: 22, robot: 55, distortion: 5,  tone: "bright",  ringFreq: 85 },
+  { id: "canyon",   icon: "terrain",        color: "#fdba74", name: "回音山谷", pitch: 0,   speed: 1,    echo: 78, reverb: 55, robot: 0,  distortion: 0,  tone: "natural", ringFreq: 35 },
+  { id: "phone",    icon: "call",           color: "#6ee7b7", name: "電話",     pitch: 0,   speed: 1,    echo: 0,  reverb: 0,  robot: 0,  distortion: 18, tone: "phone",   ringFreq: 35 },
+  { id: "radio",    icon: "radio",          color: "#c4b5fd", name: "廣播主持", pitch: -1,  speed: 1,    echo: 0,  reverb: 10, robot: 0,  distortion: 22, tone: "radio",   ringFreq: 35 },
+  { id: "slowmo",   icon: "slow_motion_video", color: "#7dd3fc", name: "慢動作",   pitch: -5,  speed: 0.62, echo: 10, reverb: 15, robot: 0,  distortion: 0,  tone: "muffled", ringFreq: 35 },
+  { id: "fast",     icon: "rocket_launch",  color: "#fca5a5", name: "快轉",     pitch: 3,   speed: 1.55, echo: 0,  reverb: 0,  robot: 0,  distortion: 0,  tone: "bright",  ringFreq: 35 },
 ];
 
 const SLIDERS = [
@@ -98,7 +101,7 @@ for (const preset of PRESETS) {
   btn.type = "button";
   btn.className = "preset";
   btn.dataset.preset = preset.id;
-  btn.innerHTML = `<span class="preset-icon" aria-hidden="true">${preset.icon}</span><span class="preset-name">${preset.name}</span>`;
+  btn.innerHTML = `<span class="preset-icon" style="--icon-color:${preset.color}" aria-hidden="true">${iconUse(preset.icon)}</span><span class="preset-name">${preset.name}</span>`;
   btn.addEventListener("click", () => applyPreset(preset));
   presetGrid.appendChild(btn);
 }
@@ -593,7 +596,7 @@ $("downloadBtn").addEventListener("click", async () => {
     setPlaybackStatus("產生 WAV 時發生錯誤，請再試一次。");
   } finally {
     btn.disabled = false;
-    btn.textContent = "⬇ 下載 WAV";
+    btn.innerHTML = iconUse("download") + "下載 WAV";
   }
 });
 
@@ -733,7 +736,7 @@ function finishSpeaking(message) {
   ttsStopping = false;
   $("speakBtn").disabled = false;
   $("pauseBtn").disabled = true;
-  $("pauseBtn").textContent = "⏸ 暫停";
+  $("pauseBtn").innerHTML = iconUse("pause") + "暫停";
   $("stopTtsBtn").disabled = true;
   setTtsStatus(message);
 }
@@ -754,7 +757,7 @@ $("speakBtn").addEventListener("click", () => {
   ttsStopping = false;
   $("speakBtn").disabled = true;
   $("pauseBtn").disabled = false;
-  $("pauseBtn").textContent = "⏸ 暫停";
+  $("pauseBtn").innerHTML = iconUse("pause") + "暫停";
   $("stopTtsBtn").disabled = false;
   speakNextChunk();
 });
@@ -764,12 +767,12 @@ $("pauseBtn").addEventListener("click", () => {
   if (ttsPaused) {
     synth.resume();
     ttsPaused = false;
-    $("pauseBtn").textContent = "⏸ 暫停";
+    $("pauseBtn").innerHTML = iconUse("pause") + "暫停";
     setTtsStatus("繼續朗讀中…");
   } else {
     synth.pause();
     ttsPaused = true;
-    $("pauseBtn").textContent = "▶ 繼續";
+    $("pauseBtn").innerHTML = iconUse("play_arrow") + "繼續";
     setTtsStatus("已暫停。");
   }
 });
