@@ -17,7 +17,7 @@
 - **自訂預設**：儲存自己的參數組合，可匯出／匯入 JSON 備份分享
 - **裝置選擇**：指定麥克風輸入與輸出裝置（輸出切換需瀏覽器支援 `setSinkId`）
 - **波形顯示**與播放進度，聽到的效果與下載的一致
-- **專業匯出**：WAV 可選取樣率（22,050／44,100／48,000 Hz）、位元深度（16／24-bit PCM、32-bit Float）、單／立體聲；或一鍵把 12 種預設全部渲染打包成 ZIP
+- **專業匯出**：WAV／MP3 雙格式。WAV 可選取樣率（22,050／44,100／48,000 Hz）、位元深度（16／24-bit PCM、32-bit Float）；MP3 可選位元率（128～320 kbps，附 ID3 標籤）；單／立體聲；或一鍵把 12 種預設全部渲染打包成 ZIP
 - **快捷鍵**：R 錄音、M 即時監聽、P 播放變聲、S 停止、D 下載
 
 ### 文字轉語音
@@ -42,7 +42,7 @@
 | 即時監聽 | 自製相位聲碼器（phase vocoder）：STFT 真實頻率估計與頻譜搬移，不改變時間流速 |
 | 錄音 | `getUserMedia` + `MediaRecorder`（依瀏覽器自動選擇 WebM/Opus 或 MP4） |
 | 朗讀 | `speechSynthesis`，長文自動切段排隊 |
-| 匯出 | `OfflineAudioContext` 渲染後編碼為 WAV（16／24-bit PCM、32-bit Float）；批次匯出以自製 ZIP（store）打包 |
+| 匯出 | `OfflineAudioContext` 渲染後編碼為 WAV（16／24-bit PCM、32-bit Float）或 MP3（lamejs，128～320 kbps，ID3v2.4 標籤）；批次匯出以自製 ZIP（store）打包 |
 | PWA | `manifest.webmanifest` + Service Worker（網路優先、快取備援） |
 
 ## 本機執行
@@ -69,6 +69,10 @@ npx serve .
 - 錄音與上傳的音檔只存在於瀏覽器記憶體，不會上傳
 - 效果設定、朗讀草稿與語音選擇保存在瀏覽器的 `localStorage`，清除瀏覽資料即可刪除
 
+## MP3 編碼授權
+
+MP3 編碼使用 [lamejs](https://github.com/zhuker/lamejs)（[LAME](https://lame.sourceforge.net) 的 JavaScript 移植版），以 LGPL 授權，可用於商業程式。依授權條件：編碼器保持為獨立檔案 `vendor/lame.min.js`（未經修改，lamejs 1.2.1）、網站頁尾與本文件標示出處並連結 LAME 官網。授權說明附於 `licenses/lamejs-LICENSE.txt`。
+
 ## 圖示授權
 
 網站圖示來自 [Google Fonts Icons](https://fonts.google.com/icons) 的 [Material Symbols](https://github.com/google/material-design-icons)，以 Apache License 2.0 授權，可免費使用於商業產品，修改與再散布亦可。授權全文附於 `licenses/Material-Symbols-Apache-2.0.txt`。
@@ -84,5 +88,6 @@ icon-192.png          PWA 圖示
 icon-512.png          PWA 圖示
 manifest.webmanifest  PWA 設定
 sw.js                 Service Worker（離線快取）
+vendor/lame.min.js    MP3 編碼器（lamejs 1.2.1，LGPL，未經修改）
 licenses/     第三方授權文件（Material Symbols，Apache 2.0）
 ```

@@ -129,6 +129,11 @@
             <button id="batchBtn" class="btn btn-ghost" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-archive"></use></svg>全部預設 ZIP</button>
           </div>
           <div class="export-grid">
+            <label class="field"><span>匯出格式</span>
+              <select id="exportFormat">
+                <option value="wav" selected>WAV（無損）</option>
+                <option value="mp3">MP3（檔案小）</option>
+              </select></label>
             <label class="field"><span>取樣率</span>
               <select id="exportSampleRate">
                 <option value="22050">22,050 Hz</option>
@@ -141,12 +146,20 @@
                 <option value="24">24-bit PCM</option>
                 <option value="32">32-bit Float</option>
               </select></label>
+            <label class="field"><span>MP3 位元率</span>
+              <select id="exportBitrate" disabled>
+                <option value="128">128 kbps</option>
+                <option value="192" selected>192 kbps</option>
+                <option value="256">256 kbps</option>
+                <option value="320">320 kbps</option>
+              </select></label>
             <label class="field"><span>聲道</span>
               <select id="exportChannels">
                 <option value="2" selected>立體聲</option>
                 <option value="1">單聲道</option>
               </select></label>
           </div>
+          <p id="exportHint" class="hint"></p>
 
           <details class="pro-panel">
             <summary><svg class="icon" aria-hidden="true"><use href="#icon-content_cut"></use></svg>音檔編輯：裁切、淡入淡出、正規化</summary>
@@ -322,9 +335,11 @@
     <footer class="site-footer">
       <p>Solov Voice Changer · 使用 Web Audio API 與 Speech Synthesis，錄音與變聲都在你的裝置上完成。</p>
       <p>圖示：<a href="https://fonts.google.com/icons" target="_blank" rel="noopener">Google Material Symbols</a>（Apache License 2.0）</p>
+      <p>MP3 編碼：<a href="https://lame.sourceforge.net" target="_blank" rel="noopener">LAME</a>（<a href="https://github.com/zhuker/lamejs" target="_blank" rel="noopener">lamejs</a>，LGPL）</p>
     </footer>
   </main>
 
+  <script src="vendor/lame.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

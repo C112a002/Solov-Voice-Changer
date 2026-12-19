@@ -199,7 +199,7 @@ textarea { resize: vertical; min-height: 150px; line-height: 1.7; }
   border-color: transparent; color: #04222b;
 }
 .device-grid, .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-.export-grid { grid-template-columns: repeat(3, 1fr); }
+.export-grid { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
 @media (max-width: 560px) {
   .device-grid, .export-grid { grid-template-columns: 1fr; }
 }
@@ -243,3 +243,5 @@ textarea { resize: vertical; min-height: 150px; line-height: 1.7; }
   background: rgba(34,211,238,0.08); border: 1px solid rgba(34,211,238,0.35); font-size: 15px;
 }
 .script-library select { margin-bottom: 2px; }
+
+select:disabled { opacity: 0.38; cursor: not-allowed; }

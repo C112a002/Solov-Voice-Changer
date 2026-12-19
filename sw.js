@@ -3,7 +3,7 @@
 /* Solov Voice Changer service worker
    策略：網路優先（確保拿到最新版），失敗時用快取，支援離線開啟。 */
 
-const CACHE_NAME = "solov-voice-v3";
+const CACHE_NAME = "solov-voice-v4";
 const CORE_FILES = [
   ".",
   "index.html",
@@ -13,6 +13,7 @@ const CORE_FILES = [
   "icon-192.png",
   "icon-512.png",
   "manifest.webmanifest",
+  "vendor/lame.min.js",
 ];
 
 self.addEventListener("install", (event) => {

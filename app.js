@@ -1155,10 +1155,97 @@ function encodeWav(buffer, bitDepth = 16) {
 
 function exportOptions() {
   return {
+    format: $("exportFormat").value === "mp3" ? "mp3" : "wav",
     sampleRate: Number($("exportSampleRate").value) || 44100,
     bitDepth: Number($("exportBitDepth").value) || 16,
+    bitrate: Number($("exportBitrate").value) || 192,
     channels: Number($("exportChannels").value) || 2,
   };
+}
+
+function updateExportUI() {
+  const { format, sampleRate, bitrate } = exportOptions();
+  const isMp3 = format === "mp3";
+  $("exportBitDepth").disabled = isMp3;
+  $("exportBitrate").disabled = !isMp3;
+  $("downloadBtn").innerHTML = iconUse("download") + (isMp3 ? "下載 MP3" : "下載 WAV");
+  $("exportHint").textContent = isMp3
+    ? (sampleRate < 32000 && bitrate > 160
+        ? "MP3 在 22,050 Hz 下位元率上限為 160 kbps，匯出時會自動調整。"
+        : "MP3 檔案約為 WAV 的 1/7 大小，適合分享；192 kbps 以上音質接近無損。")
+    : "WAV 為無損格式，檔案較大；想要小檔案可以切換成 MP3。";
+}
+$("exportFormat").addEventListener("change", updateExportUI);
+$("exportSampleRate").addEventListener("change", updateExportUI);
+$("exportBitrate").addEventListener("change", updateExportUI);
+
+/* ID3v2.4 標籤（標題與演出者），讓 MP3 在播放器裡有名字 */
+function buildId3Tag(title) {
+  const encoder = new TextEncoder();
+  const frame = (id, text) => {
+    const payload = encoder.encode(text);
+    const data = new Uint8Array(11 + payload.length);
+    data.set(encoder.encode(id), 0);
+    const size = payload.length + 1;                    // 含編碼位元組
+    data[4] = (size >> 21) & 0x7f;
+    data[5] = (size >> 14) & 0x7f;
+    data[6] = (size >> 7) & 0x7f;
+    data[7] = size & 0x7f;
+    data[10] = 3;                                       // UTF-8
+    data.set(payload, 11);
+    return data;
+  };
+  const frames = [frame("TIT2", title), frame("TPE1", "Solov Voice Changer")];
+  const bodySize = frames.reduce((sum, f) => sum + f.length, 0);
+  const header = new Uint8Array(10);
+  header.set(encoder.encode("ID3"), 0);
+  header[3] = 4;                                        // v2.4
+  header[6] = (bodySize >> 21) & 0x7f;
+  header[7] = (bodySize >> 14) & 0x7f;
+  header[8] = (bodySize >> 7) & 0x7f;
+  header[9] = bodySize & 0x7f;
+  return [header, ...frames];
+}
+
+/* MP3 編碼（lamejs / LAME，LGPL；獨立檔案 vendor/lame.min.js，未經修改） */
+async function encodeMp3(buffer, bitrateKbps, title, onProgress) {
+  if (typeof lamejs === "undefined" || !lamejs.Mp3Encoder) {
+    throw new Error("MP3 編碼器載入失敗");
+  }
+  const channels = Math.min(2, buffer.numberOfChannels);
+  // MPEG-2 LSF（取樣率 < 32kHz）位元率上限 160 kbps
+  const bitrate = buffer.sampleRate < 32000 ? Math.min(bitrateKbps, 160) : bitrateKbps;
+  const encoder = new lamejs.Mp3Encoder(channels, buffer.sampleRate, bitrate);
+  const left = buffer.getChannelData(0);
+  const right = channels > 1 ? buffer.getChannelData(1) : left;
+  const parts = title ? buildId3Tag(title) : [];
+  const chunkSize = 1152;
+  let chunkCount = 0;
+  for (let offset = 0; offset < buffer.length; offset += chunkSize) {
+    const count = Math.min(chunkSize, buffer.length - offset);
+    const leftChunk = new Int16Array(count);
+    const rightChunk = new Int16Array(count);
+    for (let i = 0; i < count; i++) {
+      leftChunk[i] = Math.max(-1, Math.min(1, left[offset + i])) * 32767;
+      rightChunk[i] = Math.max(-1, Math.min(1, right[offset + i])) * 32767;
+    }
+    const data = encoder.encodeBuffer(leftChunk, rightChunk);
+    if (data.length) parts.push(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+    if (++chunkCount % 120 === 0) {
+      if (onProgress) onProgress(offset / buffer.length);
+      await new Promise((resolve) => setTimeout(resolve, 0));   // 讓畫面保持反應
+    }
+  }
+  const tail = encoder.flush();
+  if (tail.length) parts.push(new Uint8Array(tail.buffer, tail.byteOffset, tail.byteLength));
+  return new Blob(parts, { type: "audio/mpeg" });
+}
+
+async function encodeExport(buffer, title, onProgress) {
+  const { format, bitDepth, bitrate } = exportOptions();
+  return format === "mp3"
+    ? encodeMp3(buffer, bitrate, title, onProgress)
+    : encodeWav(buffer, bitDepth);
 }
 
 async function renderOffline(settings) {
@@ -1189,16 +1276,19 @@ $("downloadBtn").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "處理中…";
   try {
+    const { format } = exportOptions();
     const rendered = await renderOffline(readSettings());
-    const blob = encodeWav(rendered, exportOptions().bitDepth);
+    const blob = await encodeExport(
+      rendered, `Solov Voice - ${activePresetName()}`,
+      (ratio) => { btn.textContent = `編碼中 ${Math.round(ratio * 100)}%`; });
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-    downloadBlob(blob, `solov-voice-${activePresetName()}-${stamp}.wav`);
-    setPlaybackStatus("WAV 已產生並開始下載。");
+    downloadBlob(blob, `solov-voice-${activePresetName()}-${stamp}.${format}`);
+    setPlaybackStatus(`${format.toUpperCase()} 已產生並開始下載。`);
   } catch (_) {
-    setPlaybackStatus("產生 WAV 時發生錯誤，請再試一次。");
+    setPlaybackStatus("產生檔案時發生錯誤，請再試一次。");
   } finally {
     btn.disabled = false;
-    btn.innerHTML = iconUse("download") + "下載 WAV";
+    updateExportUI();
   }
 });
 
@@ -1282,8 +1372,8 @@ $("batchBtn").addEventListener("click", async () => {
       setPlaybackStatus(`批次匯出中…正在處理「${preset.name}」（${i + 1} / ${PRESETS.length}）`);
       const rendered = await renderOffline({ ...DEFAULT_SETTINGS, ...preset });
       files.push({
-        name: `${String(i + 1).padStart(2, "0")}-${preset.name}.wav`,
-        blob: encodeWav(rendered, exportOptions().bitDepth),
+        name: `${String(i + 1).padStart(2, "0")}-${preset.name}.${exportOptions().format}`,
+        blob: await encodeExport(rendered, `Solov Voice - ${preset.name}`),
       });
     }
     const zip = await createZipBlob(files);
@@ -1636,6 +1726,7 @@ $("installBtn").addEventListener("click", async () => {
 
 /* ---------------- 初始化 ---------------- */
 restoreVoiceSettings();
+updateExportUI();
 updateTrimLabels();
 refreshDevices();
 renderScriptList();
