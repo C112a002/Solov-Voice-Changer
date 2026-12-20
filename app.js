@@ -2508,13 +2508,17 @@ async function loadKokoro() {
     setTtsStatus("載入 Kokoro 執行庫中…");
     const { KokoroTTS } = await import(
       "https://cdn.jsdelivr.net/npm/@uzen/kokoro-js@1.2.4/dist/kokoro.web.js");
-    const useWebGpu = Boolean(navigator.gpu);
-    const device = useWebGpu ? "webgpu" : "wasm";
-    const dtype = useWebGpu ? "fp16" : "q8";
+    // fp16 需要 GPU 支援 shader-f16，否則改用 WASM q8
+    let useWebGpu = false;
+    if (navigator.gpu) {
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        useWebGpu = Boolean(adapter && adapter.features.has("shader-f16"));
+      } catch (_) { useWebGpu = false; }
+    }
     $("kokoroProgressTrack").hidden = false;
     const fileProgress = new Map();
-    try {
-      kokoroTts = await KokoroTTS.from_pretrained(
+    const loadWith = (device, dtype) => KokoroTTS.from_pretrained(
         "onnx-community/Kokoro-82M-v1.1-zh-ONNX",
         {
           dtype,
@@ -2528,10 +2532,18 @@ async function loadKokoro() {
               const avg = values.reduce((a, b) => a + b, 0) / values.length;
               $("kokoroProgressBar").style.width = Math.min(100, avg) + "%";
               setTtsStatus(
-                `下載 Kokoro 中文模型中…${Math.round(avg)}%（${device === "webgpu" ? "WebGPU" : "WASM"}，首次下載後會快取）`);
+                `下載 Kokoro 中文模型中…${Math.round(avg)}%（首次下載後會快取）`);
             }
           },
         });
+    try {
+      try {
+        kokoroTts = await loadWith(useWebGpu ? "webgpu" : "wasm", useWebGpu ? "fp16" : "q8");
+      } catch (error) {
+        if (!useWebGpu) throw error;
+        setTtsStatus("WebGPU 載入失敗，改用 WASM 模式重試…");
+        kokoroTts = await loadWith("wasm", "q8");
+      }
     } finally {
       $("kokoroProgressTrack").hidden = true;
       $("kokoroProgressBar").style.width = "0%";
