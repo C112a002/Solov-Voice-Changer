@@ -2456,6 +2456,7 @@ let kokoroLoading = null;
 let kokoroResult = null;      // { blob, url, voice }
 let kokoroPlayer = null;
 let kokoroGenerating = false;
+let kokoroForceWasm = false;
 
 function populateKokoroVoices() {
   const select = $("kokoroVoiceSelect");
@@ -2510,7 +2511,7 @@ async function loadKokoro() {
       "https://cdn.jsdelivr.net/npm/@uzen/kokoro-js@1.2.4/dist/kokoro.web.js");
     // fp16 需要 GPU 支援 shader-f16，否則改用 WASM q8
     let useWebGpu = false;
-    if (navigator.gpu) {
+    if (navigator.gpu && !kokoroForceWasm) {
       try {
         const adapter = await navigator.gpu.requestAdapter();
         useWebGpu = Boolean(adapter && adapter.features.has("shader-f16"));
@@ -2621,6 +2622,13 @@ async function speakWithKokoro(text) {
   } catch (error) {
     if (error.message === "cancelled") {
       finishSpeaking("已停止生成。");
+    } else if (!kokoroForceWasm && /fp16|webgpu/i.test(error.message || "")) {
+      kokoroForceWasm = true;
+      kokoroTts = null;
+      kokoroLoading = null;
+      kokoroGenerating = false;
+      setTtsStatus("WebGPU 不支援此模型精度，改用 WASM 模式重新生成…");
+      return speakWithKokoro(text);
     } else {
       finishSpeaking("Kokoro 生成失敗：" + (error.message || "未知錯誤") +
         "。可改用裝置內建語音，或檢查網路後再試。");
