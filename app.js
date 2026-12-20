@@ -2426,7 +2426,225 @@ function finishSpeaking(message) {
   setTtsStatus(message);
 }
 
+
+/* =========================================================
+   Kokoro 中文 AI 語音（100 種，瀏覽器本機生成）
+   模型：onnx-community/Kokoro-82M-v1.1-zh-ONNX（Apache-2.0）
+   執行庫：@uzen/kokoro-js（Apache-2.0），首次使用才從 CDN 載入
+   ========================================================= */
+
+const KOKORO_FEMALE_VOICES = [
+  "zf_001","zf_002","zf_003","zf_004","zf_005","zf_006","zf_007","zf_008",
+  "zf_017","zf_018","zf_019","zf_021","zf_022","zf_023","zf_024","zf_026",
+  "zf_027","zf_028","zf_032","zf_036","zf_038","zf_039","zf_040","zf_042",
+  "zf_043","zf_044","zf_046","zf_047","zf_048","zf_049","zf_051","zf_059",
+  "zf_060","zf_067","zf_070","zf_071","zf_072","zf_073","zf_074","zf_075",
+  "zf_076","zf_077","zf_078","zf_079","zf_083","zf_084","zf_085","zf_086",
+  "zf_087","zf_088","zf_090","zf_092","zf_093","zf_094","zf_099",
+];
+const KOKORO_MALE_VOICES = [
+  "zm_009","zm_010","zm_011","zm_012","zm_013","zm_014","zm_015","zm_016",
+  "zm_020","zm_025","zm_029","zm_030","zm_031","zm_033","zm_034","zm_035",
+  "zm_037","zm_041","zm_045","zm_050","zm_052","zm_053","zm_054","zm_055",
+  "zm_056","zm_057","zm_058","zm_061","zm_062","zm_063","zm_064","zm_065",
+  "zm_066","zm_068","zm_069","zm_080","zm_081","zm_082","zm_089","zm_091",
+  "zm_095","zm_096","zm_097","zm_098","zm_100",
+];
+
+let kokoroTts = null;
+let kokoroLoading = null;
+let kokoroResult = null;      // { blob, url, voice }
+let kokoroPlayer = null;
+let kokoroGenerating = false;
+
+function populateKokoroVoices() {
+  const select = $("kokoroVoiceSelect");
+  select.innerHTML = "";
+  const addGroup = (label, voices, genderLabel) => {
+    const group = document.createElement("optgroup");
+    group.label = `${label}（${voices.length} 種）`;
+    voices.forEach((id, i) => {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = `${genderLabel} ${String(i + 1).padStart(2, "0")}（${id}）`;
+      group.appendChild(option);
+    });
+    select.appendChild(group);
+  };
+  addGroup("女聲", KOKORO_FEMALE_VOICES, "女聲");
+  addGroup("男聲", KOKORO_MALE_VOICES, "男聲");
+  const saved = localStorage.getItem("solov-kokoro-voice");
+  if (saved && [...KOKORO_FEMALE_VOICES, ...KOKORO_MALE_VOICES].includes(saved)) {
+    select.value = saved;
+  }
+}
+populateKokoroVoices();
+
+function refreshTtsEngine() {
+  const engine = $("ttsEngine").value;
+  $("kokoroPanel").hidden = engine !== "kokoro";
+  $("deviceVoicePanel").hidden = engine !== "device";
+  try { localStorage.setItem("solov-tts-engine", engine); } catch (_) {}
+  if (engine === "kokoro") {
+    setTtsStatus(kokoroTts
+      ? "Kokoro 模型已載入，選好語音按開始朗讀。"
+      : "按開始朗讀後會下載 Kokoro 中文模型（首次約 122～156MB，之後快取）。");
+  }
+}
+$("ttsEngine").addEventListener("change", refreshTtsEngine);
+$("kokoroVoiceSelect").addEventListener("change", () => {
+  try { localStorage.setItem("solov-kokoro-voice", $("kokoroVoiceSelect").value); } catch (_) {}
+});
+try {
+  const savedEngine = localStorage.getItem("solov-tts-engine");
+  if (savedEngine === "kokoro" || savedEngine === "device") $("ttsEngine").value = savedEngine;
+} catch (_) {}
+refreshTtsEngine();
+
+async function loadKokoro() {
+  if (kokoroTts) return kokoroTts;
+  if (kokoroLoading) return kokoroLoading;
+  kokoroLoading = (async () => {
+    setTtsStatus("載入 Kokoro 執行庫中…");
+    const { KokoroTTS } = await import(
+      "https://cdn.jsdelivr.net/npm/@uzen/kokoro-js@1.2.4/dist/kokoro.web.js");
+    const useWebGpu = Boolean(navigator.gpu);
+    const device = useWebGpu ? "webgpu" : "wasm";
+    const dtype = useWebGpu ? "fp16" : "q8";
+    $("kokoroProgressTrack").hidden = false;
+    const fileProgress = new Map();
+    try {
+      kokoroTts = await KokoroTTS.from_pretrained(
+        "onnx-community/Kokoro-82M-v1.1-zh-ONNX",
+        {
+          dtype,
+          device,
+          voicePath:
+            "https://huggingface.co/onnx-community/Kokoro-82M-v1.1-zh-ONNX/resolve/main/voices",
+          progress_callback: (p) => {
+            if (p.status === "progress" && p.file) {
+              fileProgress.set(p.file, p.progress || 0);
+              const values = [...fileProgress.values()];
+              const avg = values.reduce((a, b) => a + b, 0) / values.length;
+              $("kokoroProgressBar").style.width = Math.min(100, avg) + "%";
+              setTtsStatus(
+                `下載 Kokoro 中文模型中…${Math.round(avg)}%（${device === "webgpu" ? "WebGPU" : "WASM"}，首次下載後會快取）`);
+            }
+          },
+        });
+    } finally {
+      $("kokoroProgressTrack").hidden = true;
+      $("kokoroProgressBar").style.width = "0%";
+    }
+    return kokoroTts;
+  })();
+  try {
+    return await kokoroLoading;
+  } catch (error) {
+    kokoroLoading = null;
+    throw error;
+  }
+}
+
+function kokoroWavBlob(samples, sampleRate) {
+  const buffer = {
+    numberOfChannels: 1,
+    sampleRate,
+    length: samples.length,
+    getChannelData: () => samples,
+  };
+  return encodeWav(buffer, 16);
+}
+
+async function speakWithKokoro(text) {
+  kokoroGenerating = true;
+  $("speakBtn").disabled = true;
+  $("pauseBtn").disabled = true;
+  $("stopTtsBtn").disabled = false;
+  try {
+    const tts = await loadKokoro();
+    const voice = $("kokoroVoiceSelect").value;
+    const speed = Number($("ttsRate").value) || 1;
+    const chunks = splitIntoChunks(text);
+    const parts = [];
+    let sampleRate = 24000;
+    const textTotal = chunks.filter((c) => c.type === "text").length;
+    let textDone = 0;
+    for (const chunk of chunks) {
+      if (!kokoroGenerating) throw new Error("cancelled");
+      if (chunk.type === "pause") {
+        parts.push(new Float32Array(Math.round(sampleRate * chunk.seconds)));
+        continue;
+      }
+      textDone++;
+      $("nowReading").hidden = false;
+      $("nowReading").textContent = chunk.text;
+      setTtsStatus(`Kokoro 生成中…第 ${textDone} / ${textTotal} 段（${voice}）`);
+      const audio = await tts.generate(chunk.text, { voice, speed });
+      sampleRate = audio.sampling_rate || 24000;
+      parts.push(audio.audio);
+    }
+    const totalLength = parts.reduce((sum, p) => sum + p.length, 0);
+    const merged = new Float32Array(totalLength);
+    let offset = 0;
+    for (const part of parts) { merged.set(part, offset); offset += part.length; }
+    const blob = kokoroWavBlob(merged, sampleRate);
+    if (kokoroResult) URL.revokeObjectURL(kokoroResult.url);
+    kokoroResult = { blob, url: URL.createObjectURL(blob), voice };
+    $("kokoroDownloadBtn").disabled = false;
+    $("kokoroSendBtn").disabled = false;
+
+    kokoroPlayer = new Audio(kokoroResult.url);
+    kokoroPlayer.volume = Number($("ttsVolume").value);
+    kokoroPlayer.playbackRate = Number($("ttsPitch").value) || 1;
+    ttsSpeaking = true;
+    ttsPaused = false;
+    $("pauseBtn").disabled = false;
+    $("pauseBtn").innerHTML = iconUse("pause") + "暫停";
+    setTtsStatus(`朗讀中…（Kokoro ${voice}，共 ${(totalLength / sampleRate).toFixed(1)} 秒）`);
+    kokoroPlayer.onended = () => {
+      if (ttsSpeaking) finishSpeaking("朗讀完成。可下載 WAV 或送到變聲器。");
+    };
+    await kokoroPlayer.play();
+  } catch (error) {
+    if (error.message === "cancelled") {
+      finishSpeaking("已停止生成。");
+    } else {
+      finishSpeaking("Kokoro 生成失敗：" + (error.message || "未知錯誤") +
+        "。可改用裝置內建語音，或檢查網路後再試。");
+    }
+  } finally {
+    kokoroGenerating = false;
+    $("speakBtn").disabled = false;
+  }
+}
+
+$("kokoroDownloadBtn").addEventListener("click", () => {
+  if (!kokoroResult) return;
+  downloadBlob(kokoroResult.blob, `solov-kokoro-${kokoroResult.voice}.wav`);
+  setTtsStatus("WAV 已開始下載。");
+});
+$("kokoroSendBtn").addEventListener("click", async () => {
+  if (!kokoroResult) return;
+  try {
+    await loadAudioData(await kokoroResult.blob.arrayBuffer(),
+      `Kokoro 語音（${kokoroResult.voice}）`);
+    activateTab(0);
+    setPlaybackStatus("已載入 Kokoro 生成的語音，選預設或調參數後按播放變聲。");
+  } catch (_) {
+    setTtsStatus("送到變聲器失敗，請改下載 WAV 後上傳。");
+  }
+});
+
 $("speakBtn").addEventListener("click", () => {
+  const text0 = $("ttsText").value.trim();
+  if ($("ttsEngine").value === "kokoro") {
+    if (!text0) { setTtsStatus("請先輸入要朗讀的文字。"); $("ttsText").focus(); return; }
+    if (synth) synth.cancel();
+    if (kokoroPlayer) kokoroPlayer.pause();
+    speakWithKokoro(text0);
+    return;
+  }
   if (!synth) return;
   const text = $("ttsText").value.trim();
   if (!text) {
@@ -2448,6 +2666,20 @@ $("speakBtn").addEventListener("click", () => {
 });
 
 $("pauseBtn").addEventListener("click", () => {
+  if ($("ttsEngine").value === "kokoro" && kokoroPlayer && ttsSpeaking) {
+    if (ttsPaused) {
+      kokoroPlayer.play();
+      ttsPaused = false;
+      $("pauseBtn").innerHTML = iconUse("pause") + "暫停";
+      setTtsStatus("繼續朗讀中…");
+    } else {
+      kokoroPlayer.pause();
+      ttsPaused = true;
+      $("pauseBtn").innerHTML = iconUse("play_arrow") + "繼續";
+      setTtsStatus("已暫停。");
+    }
+    return;
+  }
   if (!synth || !ttsSpeaking) return;
   if (ttsPaused) {
     synth.resume();
@@ -2463,6 +2695,12 @@ $("pauseBtn").addEventListener("click", () => {
 });
 
 $("stopTtsBtn").addEventListener("click", () => {
+  if ($("ttsEngine").value === "kokoro") {
+    kokoroGenerating = false;
+    if (kokoroPlayer) { kokoroPlayer.pause(); kokoroPlayer.currentTime = 0; }
+    finishSpeaking("已停止朗讀。");
+    return;
+  }
   if (!synth) return;
   ttsStopping = true;
   synth.cancel();

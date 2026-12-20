@@ -407,6 +407,28 @@
         <div class="card">
           <h2><span class="step">2</span> 選聲音並朗讀</h2>
           <label class="field">
+            <span>語音引擎</span>
+            <select id="ttsEngine">
+              <option value="device">裝置內建語音（免下載）</option>
+              <option value="kokoro">Kokoro 中文 AI 語音 · 100 種（首次需下載模型）</option>
+            </select>
+          </label>
+          <div id="kokoroPanel" hidden>
+            <label class="field">
+              <span>中文 AI 語音 <small>· 100 種</small></span>
+              <select id="kokoroVoiceSelect"></select>
+            </label>
+            <div class="progress-track" id="kokoroProgressTrack" hidden>
+              <div id="kokoroProgressBar" class="progress-bar"></div>
+            </div>
+            <p class="hint">Kokoro-82M v1.1 中文模型（Apache-2.0）在你的裝置本機生成，不上傳文字。首次使用需下載模型（WebGPU 約 156MB／WASM 約 122MB），之後瀏覽器會快取。生成後可下載 WAV 或送到變聲器再加工。</p>
+            <div class="actions">
+              <button id="kokoroDownloadBtn" class="btn btn-ghost" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg>下載 WAV</button>
+              <button id="kokoroSendBtn" class="btn btn-ghost" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-swap_horiz"></use></svg>送到變聲器</button>
+            </div>
+          </div>
+          <div id="deviceVoicePanel">
+          <label class="field">
             <span>語言篩選</span>
             <select id="voiceLangFilter">
               <option value="all">全部語言</option>
@@ -419,6 +441,8 @@
             <span>語音 <small id="voiceCount"></small></span>
             <select id="voiceSelect"><option value="">載入語音中…</option></select>
           </label>
+
+          </div>
 
           <div class="sliders">
             <label class="slider-row">
@@ -442,7 +466,7 @@
           </div>
           <p id="ttsStatus" class="status" role="status"></p>
           <div id="nowReading" class="now-reading" hidden></div>
-          <p class="hint">語音由你的裝置與瀏覽器提供，不同裝置可選的聲音會不一樣；中文語音通常會排在清單最前面。瀏覽器不允許擷取朗讀的音訊，所以這裡無法直接下載語音檔。</p>
+          <p class="hint" id="ttsHint">裝置語音由你的裝置與瀏覽器提供，不同裝置可選的聲音會不一樣；中文語音通常會排在清單最前面。裝置朗讀無法下載音檔，Kokoro AI 語音可以。</p>
         </div>
       </div>
     </section>

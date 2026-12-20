@@ -3,7 +3,7 @@
 /* Solov Voice Changer service worker
    策略：網路優先（確保拿到最新版），失敗時用快取，支援離線開啟。 */
 
-const CACHE_NAME = "solov-voice-v10";
+const CACHE_NAME = "solov-voice-v11";
 const CORE_FILES = [
   ".",
   "index.html",
