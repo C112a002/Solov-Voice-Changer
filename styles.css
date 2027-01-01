@@ -362,3 +362,19 @@ details[open] > summary .summary-chevron { transform: rotate(0deg); background: 
 .quality-box summary::-webkit-details-marker { display: none; }
 .quality-box .summary-chevron { width: 22px; height: 22px; }
 .quality-box .summary-chevron .icon { width: 16px; height: 16px; }
+
+/* 即時變臉 */
+.face-stage { position: relative; border-radius: 14px; overflow: hidden; background: #191423; border: 1px solid var(--border, #2c2745); }
+.face-stage.dragging { outline: 2px dashed var(--accent, #8b7cf6); outline-offset: -6px; }
+#faceCanvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.face-preview { position: absolute; right: 10px; bottom: 10px; width: 168px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); transform: scaleX(-1); background: #000; }
+.face-preview:not([src]) { display: none; }
+.face-fps { position: absolute; left: 10px; top: 8px; font-size: 12.5px; color: #cfc8ff; text-shadow: 0 1px 4px #000; }
+body.face-output-mode { margin: 0; overflow: hidden; background: #191423; }
+body.face-output-mode .site-header, body.face-output-mode .tabs, body.face-output-mode .site-footer,
+body.face-output-mode .bg-orbs, body.face-output-mode #panelVoice, body.face-output-mode #panelTts,
+body.face-output-mode #panelAi, body.face-output-mode #panelFace .card > *:not(.face-stage),
+body.face-output-mode .face-preview, body.face-output-mode .face-fps { display: none !important; }
+body.face-output-mode .container, body.face-output-mode #panelFace, body.face-output-mode #panelFace .card { margin: 0; padding: 0; max-width: none; border: 0; background: none; }
+body.face-output-mode .face-stage { border: 0; border-radius: 0; width: 100vw; height: 100vh; }
+body.face-output-mode #faceCanvas { width: 100vw; height: 100vh; aspect-ratio: auto; }

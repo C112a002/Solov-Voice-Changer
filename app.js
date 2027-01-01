@@ -16,6 +16,7 @@ const tabs = [
   { tab: $("tabVoice"), panel: $("panelVoice"), hash: "voice" },
   { tab: $("tabTts"), panel: $("panelTts"), hash: "tts" },
   { tab: $("tabAi"), panel: $("panelAi"), hash: "ai" },
+  { tab: $("tabFace"), panel: $("panelFace"), hash: "face" },
 ];
 function activateTab(index, updateHash = true) {
   tabs.forEach((t, i) => {
@@ -26,6 +27,7 @@ function activateTab(index, updateHash = true) {
   });
   if (updateHash) history.replaceState(null, "", "#" + tabs[index].hash);
   if (index === 0) drawWaveform(lastProgress);
+  if (index === 3 && window.__solovFaceInit) window.__solovFaceInit();
 }
 tabs.forEach((t, i) => t.tab.addEventListener("click", () => activateTab(i)));
 
@@ -37,6 +39,7 @@ document.querySelectorAll("details > summary").forEach((summary) => {
 });
 if (location.hash === "#tts") activateTab(1, false);
 if (location.hash === "#ai") activateTab(2, false);
+if (location.hash === "#face") activateTab(3, false);
 
 /* =========================================================
    變聲器

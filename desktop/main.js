@@ -78,8 +78,25 @@ async function createWindow() {
     },
   });
 
-  // 外部連結（服務商文件等）用系統瀏覽器開啟
+  // 即時變臉的輸出視窗（同源）開成 App 內視窗，供 OBS 視窗擷取；
+  // 其他外部連結（服務商文件等）用系統瀏覽器開啟
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.hostname === "127.0.0.1" && parsed.searchParams.has("output")) {
+        return {
+          action: "allow",
+          overrideBrowserWindowOptions: {
+            width: 1280,
+            height: 720,
+            autoHideMenuBar: true,
+            backgroundColor: "#191423",
+            title: "Solov 即時變臉輸出",
+            webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+          },
+        };
+      }
+    } catch (_) {}
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: "deny" };
   });
@@ -102,7 +119,7 @@ if (!app.requestSingleInstanceLock()) {
     try {
       const parsed = new URL(url);
       if (parsed.protocol === "https:" &&
-          ["vb-audio.com", "github.com"].includes(parsed.hostname)) {
+          ["vb-audio.com", "github.com", "obsproject.com"].includes(parsed.hostname)) {
         await shell.openExternal(url);
         return true;
       }
@@ -111,7 +128,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    // 允許麥克風（錄音／即時監聽／克隆參考音檔）
+    // 允許麥克風與攝影機（錄音／即時監聽／克隆參考音檔／即時變臉追蹤）
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
       callback(permission === "media");
     });
