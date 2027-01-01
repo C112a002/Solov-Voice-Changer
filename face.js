@@ -90,7 +90,7 @@ function clearModel() {
 }
 
 /* 依模型包圍盒把鏡頭對準頭部上方區域 */
-function frameModel() {
+function frameModel(distFactor = 0.85) {
   if (!modelRoot) return;
   const box = new THREE.Box3().setFromObject(modelRoot);
   const size = box.getSize(new THREE.Vector3());
@@ -98,7 +98,7 @@ function frameModel() {
   const focusY = box.max.y - size.y * 0.16; // 頭部大約位置
   modelRoot.position.x = -center.x;
   modelRoot.position.y = -focusY;
-  const dist = Math.max(size.y * 0.62, 0.6);
+  const dist = Math.max(size.y * distFactor, 0.9);
   camera.position.set(0, 0, dist);
   applyFraming();
 }
@@ -156,7 +156,7 @@ function buildDemoAvatar() {
   modelRoot = new THREE.Group();
   modelRoot.add(g);
   scene.add(modelRoot);
-  frameModel();
+  frameModel(1.55);
 }
 
 async function loadModelFromBuffer(buffer, name) {
