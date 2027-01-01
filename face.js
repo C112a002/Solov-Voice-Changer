@@ -541,9 +541,9 @@ function skinBox(tex, texW, texH, u, v, w, h, d, scale = 1) {
   faces.forEach((face, i) => {
     const [rx, ry, rw, rh] = regions[face];
     const x0 = rx / texW, x1 = (rx + rw) / texW;
-    const y1 = 1 - ry / texH, y0 = 1 - (ry + rh) / texH;
-    // 頂點順序：左上、右上、左下、右下（UV 空間）
-    const corners = [[x0, y1], [x1, y1], [x0, y0], [x1, y0]];
+    // flipY=false：影像最上列 v=0，區域上緣 v=ry/texH
+    const yTop = ry / texH, yBottom = (ry + rh) / texH;
+    const corners = [[x0, yTop], [x1, yTop], [x0, yBottom], [x1, yBottom]];
     corners.forEach(([cx, cy], j) => uv.setXY(i * 4 + j, cx, cy));
   });
   const mat = new THREE.MeshStandardMaterial({
@@ -556,7 +556,7 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
   await loadLibs();
   if (!renderer) initScene();
   const blob = new Blob([buffer], { type: "image/png" });
-  const bitmap = await createImageBitmap(blob, { imageOrientation: "flipY" });
+  const bitmap = await createImageBitmap(blob);
   const texW = bitmap.width, texH = bitmap.height;
   if (![64, 128, 256].includes(texW) || ![32, 64, 128, 256].includes(texH)) {
     throw new Error(`皮膚尺寸 ${texW}x${texH} 不支援，請用 64x64 或 64x32 的 PNG`);
@@ -581,7 +581,7 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
     texImage = canvas;
   }
   const tex = new THREE.Texture(texImage);
-  if (legacy) tex.flipY = false; // canvas 已是翻轉後的影像，避免二次翻轉
+  tex.flipY = false; // UV 已依影像列順序計算，不再翻轉
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
