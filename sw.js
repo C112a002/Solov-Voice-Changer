@@ -3,7 +3,7 @@
 /* Solov Voice Changer service worker
    策略：網路優先（確保拿到最新版），失敗時用快取，支援離線開啟。 */
 
-const CACHE_NAME = "solov-voice-v16";
+const CACHE_NAME = "solov-voice-v17";
 const CORE_FILES = [
   ".",
   "index.html",
@@ -37,7 +37,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-cache" })
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
