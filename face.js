@@ -156,7 +156,7 @@ function buildDemoAvatar() {
   modelRoot = new THREE.Group();
   modelRoot.add(g);
   scene.add(modelRoot);
-  frameModel(1.55);
+  frameModel(2.1);
 }
 
 async function loadModelFromBuffer(buffer, name) {
@@ -469,3 +469,4 @@ function bindUi() {
 }
 
 bindUi();
+if (!OUTPUT_MODE && location.hash === "#face") window.__solovFaceInit?.();
