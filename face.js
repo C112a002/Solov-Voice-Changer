@@ -1024,8 +1024,9 @@ if (!OUTPUT_MODE) {
     if (!file) return;
     await loadLibs();
     if (!renderer) { initScene(); buildDemoAvatar(); }
-    const bitmap = await createImageBitmap(file);
+    const bitmap = await createImageBitmap(file, { imageOrientation: "flipY" });
     const tex = new THREE.Texture(bitmap);
+    tex.flipY = false;
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.needsUpdate = true;
     scene.background = tex;
