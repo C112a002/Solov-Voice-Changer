@@ -205,7 +205,6 @@ function applyPose() {
     minecraftParts.headGroup.rotation.set(pitch, yaw, roll);
     minecraftParts.lidL.scale.y = Math.max(0.01, pose.blinkL);
     minecraftParts.lidR.scale.y = Math.max(0.01, pose.blinkR);
-    minecraftParts.mouth.scale.y = Math.max(0.01, pose.jaw * 1.2);
     minecraftParts.armR.rotation.x = pitch * 0.35;
     minecraftParts.armL.rotation.x = pitch * 0.35;
     return;
@@ -378,9 +377,16 @@ if (OUTPUT_MODE && channel) {
       framing = msg.framing; bgColor = msg.bgColor;
       await loadLibs();
       if (!renderer) initScene();
+      capeBuffer = msg.capeBuffer || null;
+      nameTagText = msg.nameTagText || ""; nameTagShow = msg.nameTagShow !== false;
       if (msg.buffer) await loadMinecraftSkin(msg.buffer, msg.name, msg.slim);
       scene.background.set(bgColor);
       applyFraming();
+    } else if (msg.type === "capeTag") {
+      nameTagText = msg.nameTagText || ""; nameTagShow = msg.nameTagShow !== false;
+      if (msg.capeBuffer) { try { await applyCape(msg.capeBuffer); } catch (_) {} }
+      else if (capeMesh && minecraftParts) { minecraftParts.root.remove(capeMesh); capeMesh = null; capeBuffer = null; }
+      refreshNameTag();
     } else if (msg.type === "model") {
       framing = msg.framing; bgColor = msg.bgColor;
       await loadLibs();
@@ -620,12 +626,6 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
     return lid;
   };
   const lidL = mkLid(-1.5), lidR = mkLid(1.5);
-  const mouth = new THREE.Mesh(
-    new THREE.BoxGeometry(2.4 * S, 1.6 * S, 0.12 * S),
-    new THREE.MeshStandardMaterial({ color: 0x4a1f24, roughness: 0.9 }));
-  mouth.position.set(0, 1.6 * S, 4.06 * S);
-  mouth.scale.y = 0.01;
-  headGroup.add(mouth);
   root.add(headGroup);
 
   // 身體
@@ -661,7 +661,7 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
   };
   mkLeg("right"); mkLeg("left");
 
-  minecraftParts = { headGroup, lidL, lidR, mouth, armR, armL };
+  minecraftParts = { headGroup, lidL, lidR, armR, armL, root };
   modelRoot = new THREE.Group();
   modelRoot.add(root);
   scene.add(modelRoot);
@@ -669,10 +669,152 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
   skinBuffer = buffer; skinName = name; skinSlim = slim;
   modelBuffer = null; modelName = "";
   setStatus(`已把 Minecraft 皮膚「${name}」轉成模型（${texW}x${texH}${legacy ? " 舊版格式" : ""}${slim ? "，纖細手臂" : "，經典手臂"}）。開啟攝影機即可即時變臉。`);
+  capeMesh = null;
+  if (capeBuffer) { try { await applyCape(capeBuffer); } catch (_) {} }
+  refreshNameTag();
   broadcastSkin();
 }
 
 function broadcastSkin() {
   if (!channel || OUTPUT_MODE) return;
-  channel.postMessage({ type: "skin", buffer: skinBuffer, name: skinName, slim: skinSlim, framing, bgColor });
+  channel.postMessage({ type: "skin", buffer: skinBuffer, name: skinName, slim: skinSlim, framing, bgColor, capeBuffer, nameTagText, nameTagShow });
+}
+
+/* ---------- Minecraft 披風與名稱標籤 ---------- */
+let capeBuffer = null, capeMesh = null, nameTagSprite = null;
+let nameTagText = "", nameTagShow = true;
+
+function capeBox(tex, texW, texH) {
+  // 披風紋理 64x32：正面 (1,1,10,16)、背面 (12,1,10,16)、邊緣與上下
+  const S = 1 / 16, unit = texW / 64;
+  const regions = {
+    front: [1, 1, 10, 16], back: [12, 1, 10, 16],
+    left: [0, 1, 1, 16], right: [11, 1, 1, 16],
+    top: [1, 0, 10, 1], bottom: [11, 0, 10, 1],
+  };
+  const geo = new THREE.BoxGeometry(10 * S, 16 * S, 1 * S);
+  const uv = geo.attributes.uv;
+  const faces = ["left", "right", "top", "bottom", "front", "back"];
+  faces.forEach((face, i) => {
+    const [rx, ry, rw, rh] = regions[face].map((n) => n * unit);
+    const x0 = rx / texW, x1 = (rx + rw) / texW;
+    const yTop = ry / texH, yBottom = (ry + rh) / texH;
+    [[x0, yTop], [x1, yTop], [x0, yBottom], [x1, yBottom]]
+      .forEach(([cx, cy], j) => uv.setXY(i * 4 + j, cx, cy));
+  });
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex, transparent: true, alphaTest: 0.1, roughness: 0.9, side: THREE.DoubleSide,
+  });
+  return new THREE.Mesh(geo, mat);
+}
+
+async function applyCape(buffer) {
+  if (!minecraftParts) throw new Error("請先載入 Minecraft 皮膚模型，再套用披風");
+  const bitmap = await createImageBitmap(new Blob([buffer], { type: "image/png" }));
+  if (bitmap.width < 22 || bitmap.height < 17) {
+    throw new Error(`披風紋理尺寸 ${bitmap.width}x${bitmap.height} 不正確，應為 64x32`);
+  }
+  const tex = new THREE.Texture(bitmap);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
+  tex.needsUpdate = true;
+  if (capeMesh) minecraftParts.root.remove(capeMesh);
+  capeMesh = capeBox(tex, bitmap.width, bitmap.height);
+  const S = 1 / 16;
+  capeMesh.position.set(0, 16 * S, -2.8 * S);
+  capeMesh.rotation.x = 0.1; // 微微向後垂
+  minecraftParts.root.add(capeMesh);
+  capeBuffer = buffer;
+}
+
+function makeNameTagSprite(text) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  const font = "600 44px 'Segoe UI', 'Microsoft JhengHei', sans-serif";
+  ctx.font = font;
+  const textW = Math.ceil(ctx.measureText(text).width);
+  canvas.width = textW + 36;
+  canvas.height = 64;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "rgba(0,0,0,0.42)";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.font = font;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#ffffff";
+  c.shadowColor = "rgba(0,0,0,0.8)";
+  c.shadowOffsetX = 3; c.shadowOffsetY = 3;
+  c.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const h = 0.34;
+  sprite.scale.set(h * canvas.width / canvas.height, h, 1);
+  return sprite;
+}
+
+function refreshNameTag() {
+  if (nameTagSprite && minecraftParts) minecraftParts.root.remove(nameTagSprite);
+  nameTagSprite = null;
+  if (!minecraftParts || !nameTagShow || !nameTagText.trim()) return;
+  nameTagSprite = makeNameTagSprite(nameTagText.trim());
+  nameTagSprite.position.y = 2.32; // 頭頂上方
+  minecraftParts.root.add(nameTagSprite);
+}
+
+function broadcastCapeAndTag() {
+  if (!channel || OUTPUT_MODE) return;
+  channel.postMessage({ type: "capeTag", capeBuffer, nameTagText, nameTagShow });
+}
+
+/* 披風與名稱標籤 UI */
+if (!OUTPUT_MODE) {
+  const capeInput = $("faceCapeFile");
+  $("faceCapeBtn")?.addEventListener("click", () => capeInput.click());
+  capeInput?.addEventListener("change", async () => {
+    const file = capeInput.files?.[0];
+    if (!file) return;
+    try {
+      await applyCape(await file.arrayBuffer());
+      setStatus(`已套用披風「${file.name}」。`);
+      broadcastCapeAndTag();
+    } catch (error) {
+      setStatus(`披風載入失敗：${error.message}`);
+    }
+    capeInput.value = "";
+  });
+  $("faceCapeFetchBtn")?.addEventListener("click", async () => {
+    const username = $("faceSkinUsername")?.value.trim();
+    if (!username) { setStatus("請先輸入 Minecraft 玩家名稱，再抓取披風。"); return; }
+    setStatus(`抓取玩家「${username}」的 OptiFine 披風中…`);
+    try {
+      const res = await fetch(`https://s.optifine.net/capes/${encodeURIComponent(username)}.png`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}，此玩家可能沒有 OptiFine 披風`);
+      await applyCape(await res.arrayBuffer());
+      setStatus(`已套用玩家「${username}」的披風。`);
+      broadcastCapeAndTag();
+    } catch (error) {
+      setStatus(`披風抓取失敗：${error.message}。也可以改用「匯入披風 PNG」。`);
+    }
+  });
+  $("faceNameTag")?.addEventListener("input", (e) => {
+    nameTagText = e.target.value;
+    refreshNameTag();
+    broadcastCapeAndTag();
+  });
+  $("faceNameTagShow")?.addEventListener("change", (e) => {
+    nameTagShow = e.target.checked;
+    refreshNameTag();
+    broadcastCapeAndTag();
+  });
+  // 抓取玩家皮膚時，名稱標籤預設帶入玩家名稱
+  $("faceSkinFetchBtn")?.addEventListener("click", () => {
+    const username = $("faceSkinUsername")?.value.trim();
+    if (username && !$("faceNameTag").value) {
+      $("faceNameTag").value = username;
+      nameTagText = username;
+    }
+  });
 }

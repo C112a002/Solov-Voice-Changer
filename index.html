@@ -651,6 +651,11 @@
           <input id="faceSkinUsername" type="text" placeholder="Minecraft 玩家名稱" aria-label="Minecraft 玩家名稱" />
           <button id="faceSkinFetchBtn" class="btn" type="button">抓取玩家皮膚</button>
           <label class="check-row"><input id="faceSkinSlim" type="checkbox" />纖細手臂（Alex 型）</label>
+          <button id="faceCapeBtn" class="btn" type="button">匯入披風 PNG</button>
+          <input id="faceCapeFile" type="file" accept=".png,image/png" hidden />
+          <button id="faceCapeFetchBtn" class="btn" type="button">抓取玩家披風</button>
+          <input id="faceNameTag" type="text" maxlength="32" placeholder="名稱標籤文字" aria-label="名稱標籤文字" />
+          <label class="check-row"><input id="faceNameTagShow" type="checkbox" checked />顯示名稱標籤</label>
           <select id="faceCameraSelect" aria-label="選擇攝影機"></select>
           <button id="faceCamBtn" class="btn btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-call"></use></svg>開啟攝影機追蹤</button>
           <button id="faceOutputBtn" class="btn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-cable"></use></svg>開啟輸出視窗</button>
@@ -736,7 +741,7 @@
   </script>
   <script src="vendor/lame.min.js"></script>
   <script src="app.js"></script>
-  <script type="module" src="face.js?v=8"></script>
+  <script type="module" src="face.js?v=9"></script>
   <script src="stream.js?v=1"></script>
 </body>
 </html>
