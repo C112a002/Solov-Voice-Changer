@@ -30,7 +30,8 @@ let framing = { zoom: 1, y: 0, x: 0 };
 let bgColor = "#191423";
 let sensitivity = 1, smoothing = 0.45;
 
-const pose = { yaw: 0, pitch: 0, roll: 0, blinkL: 0, blinkR: 0, jaw: 0, smile: 0, brow: 0, lookX: 0, lookY: 0 };
+const pose = { yaw: 0, pitch: 0, roll: 0, blinkL: 0, blinkR: 0, jaw: 0, smile: 0, brow: 0, browDown: 0, mouthEe: 0, mouthOh: 0, mouthOu: 0, lookX: 0, lookY: 0 };
+let mirrorMode = true, faceStyle = "normal", lastFaceSeen = 0, capeSway = 0, capeSwayVel = 0, prevYaw = 0;
 const targetPose = { ...pose };
 
 function setStatus(text) { const el = $("faceStatus"); if (el) el.textContent = text; }
@@ -48,7 +49,7 @@ async function loadLibs() {
 
 function initScene() {
   const canvas = $("faceCanvas");
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene();
   scene.background = new THREE.Color(bgColor);
@@ -115,16 +116,18 @@ function applyFraming() {
 }
 
 /* 內建示範頭像：不用匯入模型也能先測追蹤與虛擬攝影機 */
+let demoStyle = "purple";
 function buildDemoAvatar() {
   clearModel();
   const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: 0xf2c9a4, roughness: 0.65 });
+  const palette = { purple: [0xf2c9a4, 0x3a2a4d, 0x6d5bd0], cute: [0xffe3d3, 0xff9ec7, 0xffc2dd], cool: [0xd9b48f, 0x14141c, 0x23232e] }[demoStyle] || [0xf2c9a4, 0x3a2a4d, 0x6d5bd0];
+  const skin = new THREE.MeshStandardMaterial({ color: palette[0], roughness: 0.65 });
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 48, 32), skin);
   head.scale.set(0.88, 1.05, 0.94);
   g.add(head);
   const hair = new THREE.Mesh(
     new THREE.SphereGeometry(0.53, 48, 32, 0, Math.PI * 2, 0, Math.PI * 0.52),
-    new THREE.MeshStandardMaterial({ color: 0x3a2a4d, roughness: 0.8 }));
+    new THREE.MeshStandardMaterial({ color: palette[1], roughness: 0.8 }));
   hair.scale.copy(head.scale); hair.position.y = 0.05;
   g.add(hair);
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0x221a33, roughness: 0.3 });
@@ -149,7 +152,7 @@ function buildDemoAvatar() {
   g.add(mouth);
   const body = new THREE.Mesh(
     new THREE.CylinderGeometry(0.34, 0.62, 0.9, 32),
-    new THREE.MeshStandardMaterial({ color: 0x6d5bd0, roughness: 0.75 }));
+    new THREE.MeshStandardMaterial({ color: palette[2], roughness: 0.75 }));
   body.position.y = -0.95;
   g.add(body);
   demoParts = { head: g, eyeL, eyeR, browL, browR, mouth };
@@ -189,6 +192,9 @@ async function loadModelFromBuffer(buffer, name) {
     ? `已載入 VRM 模型「${name}」，支援表情與頭部追蹤。開啟攝影機即可即時變臉。`
     : `已載入模型「${name}」${headBone ? "，可驅動頭部" : "（找不到頭部骨骼，改驅動整個模型）"}${morphCount ? `，偵測到 ${morphCount} 個表情 morph target` : "，無表情 morph target"}。`);
   broadcastModel();
+  updateModelInfo(vrm ? `VRM 模型：${name}（表情 ${vrm.expressionManager ? "支援" : "無"}、頭部骨骼 ${headBone ? "有" : "無"}）`
+    : `GLB 模型：${name}（頭部骨骼 ${headBone ? "有" : "無"}、表情 morph ${morphCount} 個）`);
+  rememberRecent(name);
 }
 
 function setMorph(mesh, names, value) {
@@ -231,6 +237,11 @@ function applyPose() {
     em.setValue("aa", Math.min(1, pose.jaw * 1.15));
     em.setValue("happy", pose.smile * 0.85);
     em.setValue("surprised", pose.brow * 0.6);
+    em.setValue("angry", pose.browDown * 0.7);
+    em.setValue("ih", pose.mouthEe * 0.8);
+    em.setValue("oh", pose.mouthOh * 0.9);
+    em.setValue("ou", pose.mouthOu * 0.9);
+    if (vrm.lookAt) vrm.lookAt.lookAt(new THREE.Vector3(pose.lookX * 2, -pose.lookY * 1.5, 3));
   }
   for (const mesh of morphMeshes) {
     setMorph(mesh, ["eyeBlinkLeft", "blinkLeft", "Blink_L", "eye_close_L"], pose.blinkL);
@@ -239,13 +250,43 @@ function applyPose() {
     setMorph(mesh, ["mouthSmileLeft", "mouthSmile", "happy", "smile"], pose.smile);
     setMorph(mesh, ["mouthSmileRight"], pose.smile);
     setMorph(mesh, ["browInnerUp", "browUp", "surprised"], pose.brow);
+    setMorph(mesh, ["browDownLeft", "browDown", "angry"], pose.browDown);
+    setMorph(mesh, ["browDownRight"], pose.browDown);
+    setMorph(mesh, ["mouthStretchLeft", "ee", "ih"], pose.mouthEe);
+    setMorph(mesh, ["mouthFunnel", "oh"], pose.mouthOh);
+    setMorph(mesh, ["mouthPucker", "ou"], pose.mouthOu);
   }
 }
 
+const oneEuro = {};
+function oneEuroFilter(key, value, dt) {
+  // 速度自適應：慢動作強過濾去抖，快動作放寬降低延遲
+  const minCutoff = 0.4 + (1 - smoothing) * 4.5;
+  const beta = 0.35;
+  const st = oneEuro[key] || (oneEuro[key] = { x: value, dx: 0 });
+  const dx = dt > 0 ? (value - st.x) / dt : 0;
+  const aD = 1 / (1 + 1 / (2 * Math.PI * 1.0 * Math.max(dt, 0.001)));
+  st.dx += (dx - st.dx) * aD;
+  const cutoff = minCutoff + beta * Math.abs(st.dx);
+  const a = 1 / (1 + 1 / (2 * Math.PI * cutoff * Math.max(dt, 0.001)));
+  st.x += (value - st.x) * a;
+  return st.x;
+}
+let renderFps = 0, renderFpsTime = 0, renderFrames = 0;
 function renderFrame() {
   const dt = Math.min(clock.getDelta(), 0.05);
-  const k = 1 - Math.pow(1 - smoothing, dt * 60);
-  for (const key of Object.keys(pose)) pose[key] += (targetPose[key] - pose[key]) * k;
+  for (const key of Object.keys(pose)) pose[key] = oneEuroFilter(key, targetPose[key], dt);
+  renderFrames++;
+  const nowMs = performance.now();
+  if (nowMs - renderFpsTime > 1000) { renderFps = renderFrames; renderFrames = 0; renderFpsTime = nowMs; }
+  if (capeMesh) {
+    const yawVel = dt > 0 ? (pose.yaw - prevYaw) / dt : 0;
+    capeSwayVel += (-capeSway * 28 - capeSwayVel * 5 + yawVel * 2.2) * dt;
+    capeSway += capeSwayVel * dt;
+    capeMesh.rotation.x = 0.14 + capeSway * 0.12;
+    capeMesh.rotation.z = capeSway * 0.08;
+  }
+  prevYaw = pose.yaw;
   applyPose();
   if (vrm) vrm.update(dt);
   renderer.render(scene, camera);
@@ -326,24 +367,41 @@ function trackLoop() {
       const nose = lm[1], leftEye = lm[33], rightEye = lm[263], chin = lm[152], forehead = lm[10];
       const cx = (leftEye.x + rightEye.x) / 2, cy = (forehead.y + chin.y) / 2;
       // 鏡像：使用者往左轉，模型也往左轉
-      targetPose.yaw = THREE.MathUtils.clamp((nose.x - cx) * 4.2, -0.9, 0.9);
+      lastFaceSeen = performance.now();
+      setTrackState("ok", "追蹤穩定");
+      targetPose.yaw = THREE.MathUtils.clamp((nose.x - cx) * 4.2, -0.9, 0.9) * (mirrorMode ? 1 : -1);
       targetPose.pitch = THREE.MathUtils.clamp((nose.y - cy) * 3.4, -0.7, 0.7);
       targetPose.roll = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x) * -1;
       const shapes = {};
       for (const c of result.faceBlendshapes?.[0]?.categories || []) shapes[c.categoryName] = c.score;
-      targetPose.blinkL = shapes.eyeBlinkRight || 0; // 鏡像左右互換
-      targetPose.blinkR = shapes.eyeBlinkLeft || 0;
+      const blinkBoost = faceStyle === "cute" ? 1.25 : 1;
+      targetPose.blinkL = Math.min(1, (mirrorMode ? shapes.eyeBlinkRight : shapes.eyeBlinkLeft) || 0) * blinkBoost;
+      targetPose.blinkR = Math.min(1, (mirrorMode ? shapes.eyeBlinkLeft : shapes.eyeBlinkRight) || 0) * blinkBoost;
       targetPose.jaw = shapes.jawOpen || 0;
-      targetPose.smile = Math.max(shapes.mouthSmileLeft || 0, shapes.mouthSmileRight || 0);
+      if (mouthSyncLevel !== null) targetPose.jaw = Math.max(targetPose.jaw, mouthSyncLevel);
+      targetPose.smile = Math.min(1, Math.max(shapes.mouthSmileLeft || 0, shapes.mouthSmileRight || 0) * (faceStyle === "cute" ? 1.3 : 1));
       targetPose.brow = shapes.browInnerUp || 0;
+      targetPose.browDown = Math.max(shapes.browDownLeft || 0, shapes.browDownRight || 0);
+      targetPose.mouthEe = Math.max(shapes.mouthStretchLeft || 0, shapes.mouthStretchRight || 0);
+      targetPose.mouthOh = shapes.mouthFunnel || 0;
+      targetPose.mouthOu = shapes.mouthPucker || 0;
+      targetPose.lookX = ((shapes.eyeLookOutLeft || 0) - (shapes.eyeLookInLeft || 0)) * (mirrorMode ? 1 : -1);
+      targetPose.lookY = (shapes.eyeLookDownLeft || 0) - (shapes.eyeLookUpLeft || 0);
       fpsCount++;
       const now = performance.now();
       if (now - fpsTime > 1000) {
         const el = $("faceFps");
-        if (el) el.textContent = `追蹤 ${fpsCount} fps`;
+        if (el) el.textContent = `追蹤 ${fpsCount} fps · 渲染 ${renderFps} fps`;
         fpsCount = 0; fpsTime = now;
       }
       broadcastPose();
+    } else if (performance.now() - lastFaceSeen > 600) {
+      // 追蹤遺失：緩慢回到中性姿勢，避免跳變
+      setTrackState("lost", "追蹤遺失，緩慢回到中性姿勢");
+      for (const key of Object.keys(targetPose)) targetPose[key] *= 0.96;
+      broadcastPose();
+    } else {
+      setTrackState("warn", "追蹤不穩定");
     }
   }
   requestAnimationFrame(trackLoop);
@@ -450,7 +508,8 @@ function bindUi() {
     }
   });
   $("faceOutputBtn")?.addEventListener("click", () => {
-    window.open(`${location.pathname}?output=1`, "solov-face-output", "width=1280,height=720");
+    const [ow, oh] = ($("faceOutputRes")?.value || "1280x720").split("x");
+    window.open(`${location.pathname}?output=1`, "solov-face-output", `width=${ow},height=${oh}`);
     setStatus("已開啟輸出視窗。接著在 OBS 加入「視窗擷取」選這個視窗，啟動虛擬攝影機後，到 Google Meet／Discord 的視訊設定選「OBS Virtual Camera」。");
   });
   const bindRange = (id, fn) => $(id)?.addEventListener("input", (e) => fn(Number(e.target.value)));
@@ -569,6 +628,16 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
   }
   const unit = texW / 64; // 高解析皮膚縮放
   const legacy = texH === texW / 2;
+  if (!slim && !legacy) {
+    // slim 皮膚右手臂外側欄（x=54..55）多為透明
+    const probe = document.createElement("canvas");
+    probe.width = texW; probe.height = texH;
+    const pctx = probe.getContext("2d", { willReadFrequently: true });
+    pctx.drawImage(bitmap, 0, 0);
+    const a1 = pctx.getImageData(54 * unit, 24 * unit, 1, 1).data[3];
+    const a2 = pctx.getImageData(55 * unit, 24 * unit, 1, 1).data[3];
+    if (a1 < 10 && a2 < 10) slim = true;
+  }
   // 舊版皮膚的帽子層常以不透明黑色表示透明，轉成真正的透明像素
   let texImage = bitmap;
   if (legacy) {
@@ -682,7 +751,7 @@ function broadcastSkin() {
 
 /* ---------- Minecraft 披風與名稱標籤 ---------- */
 let capeBuffer = null, capeMesh = null, nameTagSprite = null;
-let nameTagText = "", nameTagShow = true;
+let nameTagText = "", nameTagShow = true, nameTagColor = "#ffffff", nameTagBold = false;
 
 function capeBox(tex, texW, texH) {
   // 披風紋理 64x32：正面 (1,1,10,16)、背面 (12,1,10,16)、邊緣與上下
@@ -733,7 +802,7 @@ async function applyCape(buffer) {
 function makeNameTagSprite(text) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
-  const font = "600 44px 'Segoe UI', 'Microsoft JhengHei', sans-serif";
+  const font = `${nameTagBold ? "800" : "600"} 44px 'Segoe UI', 'Microsoft JhengHei', sans-serif`;
   ctx.font = font;
   const textW = Math.ceil(ctx.measureText(text).width);
   canvas.width = textW + 36;
@@ -744,7 +813,7 @@ function makeNameTagSprite(text) {
   c.font = font;
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.fillStyle = "#ffffff";
+  c.fillStyle = nameTagColor;
   c.shadowColor = "rgba(0,0,0,0.8)";
   c.shadowOffsetX = 3; c.shadowOffsetY = 3;
   c.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
@@ -817,5 +886,184 @@ if (!OUTPUT_MODE) {
       $("faceNameTag").value = username;
       nameTagText = username;
     }
+  });
+}
+
+/* ---------- 追蹤狀態、嘴型同步、背景、錄影、快捷鍵 ---------- */
+let mouthSyncLevel = null, mouthAnalyser = null, mouthStream = null, mouthTimer = null;
+function setTrackState(state, text) {
+  const light = $("faceTrackLight"), label = $("faceTrackState");
+  if (light) light.className = "track-light" + (state === "ok" ? " ok" : state === "warn" ? " warn" : "");
+  if (label) label.textContent = text;
+}
+function updateModelInfo(text) {
+  const el = $("faceModelInfo");
+  if (el) el.textContent = text;
+}
+function rememberRecent(name) {
+  try {
+    const list = JSON.parse(localStorage.getItem("solov-face-recent") || "[]")
+      .filter((n) => n !== name);
+    list.unshift(name);
+    localStorage.setItem("solov-face-recent", JSON.stringify(list.slice(0, 5)));
+    showRecent();
+  } catch (_) {}
+}
+function showRecent() {
+  const el = $("faceRecent");
+  if (!el) return;
+  try {
+    const list = JSON.parse(localStorage.getItem("solov-face-recent") || "[]");
+    el.textContent = list.length ? `最近使用：${list.join("、")}` : "";
+  } catch (_) {}
+}
+async function setMouthSync(on) {
+  if (!on) {
+    mouthSyncLevel = null;
+    clearInterval(mouthTimer);
+    mouthStream?.getTracks().forEach((t) => t.stop());
+    mouthStream = null;
+    return;
+  }
+  mouthStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const ctx = new AudioContext();
+  const src = ctx.createMediaStreamSource(mouthStream);
+  mouthAnalyser = ctx.createAnalyser();
+  mouthAnalyser.fftSize = 512;
+  src.connect(mouthAnalyser);
+  const data = new Uint8Array(mouthAnalyser.fftSize);
+  mouthTimer = setInterval(() => {
+    mouthAnalyser.getByteTimeDomainData(data);
+    let sum = 0;
+    for (const v of data) sum += (v - 128) * (v - 128);
+    const rms = Math.sqrt(sum / data.length) / 128;
+    mouthSyncLevel = Math.min(1, Math.max(0, (rms - 0.02) * 6));
+  }, 50);
+}
+
+if (!OUTPUT_MODE) {
+  showRecent();
+  $("faceMirror")?.addEventListener("change", (e) => { mirrorMode = e.target.checked; });
+  $("faceStyle")?.addEventListener("change", (e) => {
+    faceStyle = e.target.value;
+    if (faceStyle === "robot") smoothing = 0.15;
+    if (faceStyle === "cute") smoothing = 0.55;
+    if (faceStyle === "normal") smoothing = 0.45;
+    const slider = $("faceSmoothing");
+    if (slider) slider.value = Math.round(smoothing * 100);
+  });
+  $("faceMouthSync")?.addEventListener("change", async (e) => {
+    try { await setMouthSync(e.target.checked); }
+    catch (error) { setStatus(`嘴型同步啟動失敗：${error.message}`); e.target.checked = false; }
+  });
+  document.querySelectorAll("[data-face-frame]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const full = btn.dataset.faceFrame === "full";
+      framing.zoom = full ? 0.55 : 1;
+      framing.y = full ? -12 : 0;
+      $("faceZoom").value = Math.round(framing.zoom * 100);
+      $("faceOffsetY").value = framing.y;
+      applyFraming(); broadcastPose();
+    });
+  });
+  document.querySelectorAll("[data-face-demo]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      demoStyle = btn.dataset.faceDemo;
+      await loadLibs();
+      if (!renderer) initScene();
+      buildDemoAvatar();
+      modelBuffer = null; skinBuffer = null;
+      setStatus("已切換示範頭像風格。");
+      broadcastModel();
+    });
+  });
+  const resetPose = () => {
+    for (const key of Object.keys(targetPose)) targetPose[key] = 0;
+    for (const key of Object.keys(pose)) pose[key] = 0;
+    for (const key of Object.keys(oneEuro)) delete oneEuro[key];
+  };
+  $("faceResetPoseBtn")?.addEventListener("click", resetPose);
+  $("faceResetParamsBtn")?.addEventListener("click", () => {
+    framing = { zoom: 1, y: 0, x: 0 };
+    sensitivity = 1; smoothing = 0.45; bgColor = "#191423";
+    $("faceZoom").value = 100; $("faceOffsetY").value = 0; $("faceOffsetX").value = 0;
+    $("faceSensitivity").value = 100; $("faceSmoothing").value = 45;
+    $("faceBg").value = bgColor;
+    if (scene) { scene.background = new THREE.Color(bgColor); renderer.setClearAlpha(1); }
+    applyFraming(); resetPose(); broadcastPose();
+    setStatus("參數已重置。");
+  });
+  document.querySelectorAll("[data-face-bgmode]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await loadLibs();
+      if (!renderer) { initScene(); buildDemoAvatar(); }
+      if (btn.dataset.faceBgmode === "transparent") {
+        scene.background = null;
+        renderer.setClearAlpha(0);
+        setStatus("透明背景：OBS 視窗擷取不支援透明通道，建議搭配綠幕色度鍵；透明適用於瀏覽器合成。");
+      } else {
+        const canvas = document.createElement("canvas");
+        canvas.width = 16; canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, "#2b2350"); grad.addColorStop(1, "#0d0a1f");
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, 16, 256);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        scene.background = tex;
+        renderer.setClearAlpha(1);
+      }
+    });
+  });
+  const bgInput = $("faceBgImageFile");
+  $("faceBgImageBtn")?.addEventListener("click", () => bgInput.click());
+  bgInput?.addEventListener("change", async () => {
+    const file = bgInput.files?.[0];
+    if (!file) return;
+    await loadLibs();
+    if (!renderer) { initScene(); buildDemoAvatar(); }
+    const bitmap = await createImageBitmap(file);
+    const tex = new THREE.Texture(bitmap);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    scene.background = tex;
+    renderer.setClearAlpha(1);
+    setStatus(`已套用背景圖片「${file.name}」。`);
+    bgInput.value = "";
+  });
+  $("faceNameTagColor")?.addEventListener("input", (e) => {
+    nameTagColor = e.target.value; refreshNameTag(); broadcastCapeAndTag();
+  });
+  $("faceNameTagBold")?.addEventListener("change", (e) => {
+    nameTagBold = e.target.checked; refreshNameTag(); broadcastCapeAndTag();
+  });
+  let recorder = null, recordChunks = [];
+  $("faceRecordBtn")?.addEventListener("click", async () => {
+    if (recorder) { recorder.stop(); return; }
+    await loadLibs();
+    if (!renderer) { initScene(); buildDemoAvatar(); }
+    const canvasStream = $("faceCanvas").captureStream(30);
+    recorder = new MediaRecorder(canvasStream, { mimeType: "video/webm" });
+    recordChunks = [];
+    recorder.ondataavailable = (e) => recordChunks.push(e.data);
+    recorder.onstop = () => {
+      const blob = new Blob(recordChunks, { type: "video/webm" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "solov-face-recording.webm";
+      a.click();
+      recorder = null;
+      $("faceRecordBtn").textContent = "開始錄影";
+      setStatus("錄影已下載（WebM）。");
+    };
+    recorder.start();
+    $("faceRecordBtn").textContent = "停止錄影並下載";
+    setStatus("錄影中…");
+  });
+  document.addEventListener("keydown", (e) => {
+    if ($("panelFace")?.hidden) return;
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+    if (e.code === "Space") { e.preventDefault(); $("faceCamBtn")?.click(); }
+    if (e.key === "r" || e.key === "R") resetPose();
   });
 }

@@ -686,6 +686,53 @@
             </span>
           </label>
         </div>
+        <p class="hint"><span id="faceTrackLight" class="track-light" aria-hidden="true"></span><span id="faceTrackState">追蹤未啟動</span> · 快捷鍵：空白鍵開關攝影機、R 重置姿勢。綠幕背景時在 OBS 用「色度鍵」濾鏡去背。</p>
+        <div class="row wrap">
+          <label class="check-row"><input id="faceMirror" type="checkbox" checked />鏡像模式（鏡子）</label>
+          <label class="check-row"><input id="faceMouthSync" type="checkbox" />嘴型同步麥克風音量</label>
+          <label>表情風格
+            <select id="faceStyle">
+              <option value="normal" selected>自然</option>
+              <option value="cute">可愛（加強眨眼微笑）</option>
+              <option value="robot">機器人（僵硬）</option>
+            </select></label>
+          <button class="btn btn-small" type="button" data-face-frame="half">半身</button>
+          <button class="btn btn-small" type="button" data-face-frame="full">全身</button>
+          <button id="faceResetPoseBtn" class="btn btn-small" type="button">重置姿勢</button>
+          <button id="faceResetParamsBtn" class="btn btn-small" type="button">重置所有參數</button>
+          <button id="faceRecordBtn" class="btn btn-small" type="button">開始錄影</button>
+        </div>
+        <div class="row wrap">
+          <span>示範頭像：</span>
+          <button class="btn btn-small" type="button" data-face-demo="purple">紫色</button>
+          <button class="btn btn-small" type="button" data-face-demo="cute">可愛粉</button>
+          <button class="btn btn-small" type="button" data-face-demo="cool">酷黑</button>
+          <label>輸出解析度
+            <select id="faceOutputRes">
+              <option value="1280x720" selected>720p</option>
+              <option value="1920x1080">1080p</option>
+            </select></label>
+          <label>標籤顏色 <input id="faceNameTagColor" type="color" value="#ffffff" /></label>
+          <label class="check-row"><input id="faceNameTagBold" type="checkbox" />標籤粗體</label>
+        </div>
+        <div class="row wrap">
+          <span>背景：</span>
+          <button class="btn btn-small" type="button" data-face-bgmode="gradient">漸層</button>
+          <button class="btn btn-small" type="button" data-face-bgmode="transparent">透明（OBS 合成）</button>
+          <button id="faceBgImageBtn" class="btn btn-small" type="button">自訂背景圖片</button>
+          <input id="faceBgImageFile" type="file" accept="image/*" hidden />
+        </div>
+        <p id="faceModelInfo" class="hint"></p>
+        <p id="faceRecent" class="hint"></p>
+        <details class="collapse">
+          <summary>第一次使用引導（4 步）</summary>
+          <ol class="guide-steps">
+            <li>匯入模型（VRM／GLB／Minecraft 皮膚），或先用示範頭像</li>
+            <li>開啟攝影機追蹤，確認模型跟著你動</li>
+            <li>調整鏡頭縮放、平滑與靈敏度</li>
+            <li>開啟輸出視窗，在 OBS 擷取並啟動虛擬攝影機</li>
+          </ol>
+        </details>
         <details class="collapse">
           <summary>在 Google Meet／Discord 使用（OBS 虛擬攝影機）</summary>
           <ol class="guide-steps">
@@ -741,7 +788,7 @@
   </script>
   <script src="vendor/lame.min.js"></script>
   <script src="app.js"></script>
-  <script type="module" src="face.js?v=12"></script>
+  <script type="module" src="face.js?v=13"></script>
   <script src="stream.js?v=1"></script>
 </body>
 </html>

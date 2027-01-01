@@ -378,3 +378,7 @@ body.face-output-mode .face-preview, body.face-output-mode .face-fps { display: 
 body.face-output-mode .container, body.face-output-mode #panelFace, body.face-output-mode #panelFace .card { margin: 0; padding: 0; max-width: none; border: 0; background: none; }
 body.face-output-mode .face-stage { border: 0; border-radius: 0; width: 100vw; height: 100vh; }
 body.face-output-mode #faceCanvas { width: 100vw; height: 100vh; aspect-ratio: auto; }
+
+.track-light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #e5484d; margin-right: 6px; vertical-align: middle; }
+.track-light.ok { background: #30a46c; }
+.track-light.warn { background: #f5a524; }

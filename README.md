@@ -134,3 +134,10 @@ licenses/     第三方授權文件（Material Symbols，Apache 2.0）
 - AI 聲音克隆分頁步驟 4：麥克風音訊以 16kHz PCM16 小塊經 WebSocket 送到本機伺服器轉換後即時播放，可輸出到虛擬麥克風（CABLE Input）
 - 伺服器腳本 `server/rvc_stream_server.py`：`pip install websockets numpy` 後執行為 passthrough 測試模式；`pip install rvc-python` 並以 `--model` 指定 RVC 模型即啟用即時轉換，支援音高偏移與 100/200/400ms 切塊
 - 顯示來回延遲與送收塊數；零 API 費用，延遲取決於 GPU
+
+## 即時變臉強化（v1.9.0）
+
+- One Euro Filter 速度自適應平滑、更多 blendshape（眉毛、眼神、ee/oh/ou 嘴型）、追蹤遺失緩回中性＋狀態燈、鏡像切換
+- Minecraft：slim 自動偵測、披風彈簧擺動、名稱標籤顏色/粗體、全身/半身切換
+- 模型資訊與最近使用清單、重置姿勢/參數、三種示範頭像、輸出 720p/1080p、漸層/透明/圖片背景、渲染 FPS、WebM 錄影
+- 嘴型同步麥克風音量、表情風格預設（自然/可愛/機器人）、快捷鍵（空白鍵攝影機、R 重置）、新手引導
