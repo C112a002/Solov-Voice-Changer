@@ -612,11 +612,16 @@
           <button id="faceImportBtn" class="btn btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-upload_file"></use></svg>匯入模型（VRM／GLB）</button>
           <input id="faceModelFile" type="file" accept=".vrm,.glb" hidden />
           <button id="faceDemoBtn" class="btn" type="button">用示範頭像</button>
+          <button id="faceSkinBtn" class="btn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-pets"></use></svg>匯入 Minecraft 皮膚</button>
+          <input id="faceSkinFile" type="file" accept=".png,image/png" hidden />
+          <input id="faceSkinUsername" type="text" placeholder="Minecraft 玩家名稱" aria-label="Minecraft 玩家名稱" />
+          <button id="faceSkinFetchBtn" class="btn" type="button">抓取玩家皮膚</button>
+          <label class="check-row"><input id="faceSkinSlim" type="checkbox" />纖細手臂（Alex 型）</label>
           <select id="faceCameraSelect" aria-label="選擇攝影機"></select>
           <button id="faceCamBtn" class="btn btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-call"></use></svg>開啟攝影機追蹤</button>
           <button id="faceOutputBtn" class="btn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-cable"></use></svg>開啟輸出視窗</button>
         </div>
-        <p class="hint">也可以把模型檔直接拖放到上方畫面。VRM 模型表情最完整；GLB 會自動找頭部骨骼與 ARKit 命名表情（eyeBlinkLeft、jawOpen 等）。</p>
+        <p class="hint">也可以把模型檔或 Minecraft 皮膚 PNG（64x64／64x32）直接拖放到上方畫面；或輸入玩家名稱直接抓取他的皮膚轉成模型。VRM 模型表情最完整；GLB 會自動找頭部骨骼與 ARKit 命名表情（eyeBlinkLeft、jawOpen 等）。</p>
         <div class="grid-2">
           <label class="slider-row">鏡頭縮放
             <input id="faceZoom" type="range" min="50" max="220" value="100" />
@@ -697,6 +702,6 @@
   </script>
   <script src="vendor/lame.min.js"></script>
   <script src="app.js"></script>
-  <script type="module" src="face.js?v=3"></script>
+  <script type="module" src="face.js?v=4"></script>
 </body>
 </html>

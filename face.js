@@ -86,7 +86,7 @@ function clearModel() {
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
   }
-  modelRoot = null; vrm = null; headBone = null; morphMeshes = []; demoParts = null; baseHeadQuat = null;
+  modelRoot = null; vrm = null; headBone = null; morphMeshes = []; demoParts = null; baseHeadQuat = null; minecraftParts = null;
 }
 
 /* 依模型包圍盒把鏡頭對準頭部上方區域 */
@@ -183,7 +183,7 @@ async function loadModelFromBuffer(buffer, name) {
   if (headBone) baseHeadQuat = headBone.quaternion.clone();
   scene.add(modelRoot);
   frameModel();
-  modelBuffer = buffer; modelName = name;
+  modelBuffer = buffer; modelName = name; skinBuffer = null;
   const morphCount = morphMeshes.reduce((n, m) => n + Object.keys(m.morphTargetDictionary).length, 0);
   setStatus(vrm
     ? `已載入 VRM 模型「${name}」，支援表情與頭部追蹤。開啟攝影機即可即時變臉。`
@@ -201,6 +201,15 @@ function setMorph(mesh, names, value) {
 function applyPose() {
   const s = sensitivity;
   const yaw = pose.yaw * s, pitch = pose.pitch * s, roll = pose.roll * s;
+  if (minecraftParts) {
+    minecraftParts.headGroup.rotation.set(pitch, yaw, roll);
+    minecraftParts.lidL.scale.y = Math.max(0.01, pose.blinkL);
+    minecraftParts.lidR.scale.y = Math.max(0.01, pose.blinkR);
+    minecraftParts.mouth.scale.y = Math.max(0.01, pose.jaw * 1.2);
+    minecraftParts.armR.rotation.x = pitch * 0.35;
+    minecraftParts.armL.rotation.x = pitch * 0.35;
+    return;
+  }
   if (demoParts) {
     demoParts.head.rotation.set(pitch, yaw, roll);
     demoParts.eyeL.scale.y = demoParts.eyeR.scale.y = Math.max(0.08, 1 - Math.max(pose.blinkL, pose.blinkR));
@@ -365,6 +374,13 @@ if (OUTPUT_MODE && channel) {
       sensitivity = msg.sensitivity; smoothing = msg.smoothing;
       if (scene) scene.background.set(bgColor);
       applyFraming();
+    } else if (msg.type === "skin") {
+      framing = msg.framing; bgColor = msg.bgColor;
+      await loadLibs();
+      if (!renderer) initScene();
+      if (msg.buffer) await loadMinecraftSkin(msg.buffer, msg.name, msg.slim);
+      scene.background.set(bgColor);
+      applyFraming();
     } else if (msg.type === "model") {
       framing = msg.framing; bgColor = msg.bgColor;
       await loadLibs();
@@ -405,15 +421,17 @@ function bindUi() {
     e.preventDefault(); drop.classList.remove("dragging");
     const file = e.dataTransfer.files?.[0];
     if (file) {
-      try { await loadModelFromBuffer(await file.arrayBuffer(), file.name); }
-      catch (error) { setStatus(`模型載入失敗：${error.message}`); }
+      try {
+        if (/\.png$/i.test(file.name)) await loadMinecraftSkin(await file.arrayBuffer(), file.name, $("faceSkinSlim")?.checked);
+        else await loadModelFromBuffer(await file.arrayBuffer(), file.name);
+      } catch (error) { setStatus(`載入失敗：${error.message}`); }
     }
   });
   $("faceDemoBtn")?.addEventListener("click", async () => {
     await loadLibs();
     if (!renderer) initScene();
     buildDemoAvatar();
-    modelBuffer = null; modelName = "";
+    modelBuffer = null; modelName = ""; skinBuffer = null;
     setStatus("已切換為內建示範頭像。開啟攝影機即可測試追蹤。");
     broadcastModel();
   });
@@ -450,9 +468,38 @@ function bindUi() {
   });
   if (channel) {
     channel.onmessage = (event) => {
-      if (event.data?.type === "ready") broadcastModel();
+      if (event.data?.type === "ready") { if (skinBuffer) broadcastSkin(); else broadcastModel(); }
     };
   }
+  const skinInput = $("faceSkinFile");
+  $("faceSkinBtn")?.addEventListener("click", () => skinInput.click());
+  skinInput?.addEventListener("change", async () => {
+    const file = skinInput.files?.[0];
+    if (!file) return;
+    try {
+      await loadMinecraftSkin(await file.arrayBuffer(), file.name, $("faceSkinSlim")?.checked);
+    } catch (error) {
+      setStatus(`皮膚載入失敗：${error.message}`);
+    }
+    skinInput.value = "";
+  });
+  $("faceSkinFetchBtn")?.addEventListener("click", async () => {
+    const username = $("faceSkinUsername")?.value.trim();
+    if (!username) { setStatus("請先輸入 Minecraft 玩家名稱。"); return; }
+    setStatus(`抓取玩家「${username}」的皮膚中…`);
+    try {
+      const res = await fetch(`https://minotar.net/skin/${encodeURIComponent(username)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}，查無此玩家或服務暫時無法使用`);
+      await loadMinecraftSkin(await res.arrayBuffer(), `${username} 的皮膚`, $("faceSkinSlim")?.checked);
+    } catch (error) {
+      setStatus(`皮膚抓取失敗：${error.message}`);
+    }
+  });
+  $("faceSkinSlim")?.addEventListener("change", async (e) => {
+    if (skinBuffer) {
+      try { await loadMinecraftSkin(skinBuffer, skinName, e.target.checked); } catch (_) {}
+    }
+  });
   refreshCameras().catch(() => {});
   // 進入分頁時才初始化 3D（省流量），由 app.js 呼叫
   window.__solovFaceInit = async () => {
@@ -470,3 +517,144 @@ function bindUi() {
 
 bindUi();
 if (!OUTPUT_MODE && location.hash === "#face") window.__solovFaceInit?.();
+
+/* ---------- Minecraft 皮膚紋理轉模型 ----------
+   支援 64x64（1.8+）與 64x32（舊版）皮膚，經典／纖細手臂。
+   依官方皮膚 UV 佈局組裝頭、身體、手臂、腿與外層（帽子／外套等）。 */
+let minecraftParts = null;
+let skinBuffer = null, skinName = "", skinSlim = false;
+
+function skinBox(tex, texW, texH, u, v, w, h, d, scale = 1) {
+  // Minecraft 佈局：top / bottom / right / front / left / back
+  const regions = {
+    top:    [u + d, v, w, d],
+    bottom: [u + d + w, v, w, d],
+    right:  [u, v + d, d, h],
+    front:  [u + d, v + d, w, h],
+    left:   [u + d + w, v + d, d, h],
+    back:   [u + d + w + d, v + d, w, h],
+  };
+  const geo = new THREE.BoxGeometry(w * scale, h * scale, d * scale);
+  const uv = geo.attributes.uv;
+  // BoxGeometry 面順序：+x, -x, +y, -y, +z, -z；每面 4 個頂點
+  const faces = ["left", "right", "top", "bottom", "front", "back"];
+  faces.forEach((face, i) => {
+    const [rx, ry, rw, rh] = regions[face];
+    const x0 = rx / texW, x1 = (rx + rw) / texW;
+    const y1 = 1 - ry / texH, y0 = 1 - (ry + rh) / texH;
+    // 頂點順序：左上、右上、左下、右下（UV 空間）
+    const corners = [[x0, y1], [x1, y1], [x0, y0], [x1, y0]];
+    corners.forEach(([cx, cy], j) => uv.setXY(i * 4 + j, cx, cy));
+  });
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex, transparent: true, alphaTest: 0.1, roughness: 0.9, metalness: 0,
+  });
+  return new THREE.Mesh(geo, mat);
+}
+
+async function loadMinecraftSkin(buffer, name, slim = false) {
+  await loadLibs();
+  if (!renderer) initScene();
+  const blob = new Blob([buffer], { type: "image/png" });
+  const bitmap = await createImageBitmap(blob);
+  const texW = bitmap.width, texH = bitmap.height;
+  if (![64, 128, 256].includes(texW) || ![32, 64, 128, 256].includes(texH)) {
+    throw new Error(`皮膚尺寸 ${texW}x${texH} 不支援，請用 64x64 或 64x32 的 PNG`);
+  }
+  const unit = texW / 64; // 高解析皮膚縮放
+  const legacy = texH === texW / 2;
+  const tex = new THREE.Texture(bitmap);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+
+  clearModel();
+  minecraftParts = null;
+  const S = 1 / 16; // 1 像素 = 1/16 單位
+  const root = new THREE.Group();
+  const armW = slim ? 3 : 4;
+
+  const part = (u, v, w, h, d, overlayU, overlayV) => {
+    const g = new THREE.Group();
+    g.add(skinBox(tex, texW, texH, u * unit, v * unit, w * unit, h * unit, d * unit, S / unit));
+    if (overlayU !== undefined) {
+      const ov = skinBox(tex, texW, texH, overlayU * unit, overlayV * unit,
+        w * unit, h * unit, d * unit, (S / unit) * 1.06);
+      g.add(ov);
+    }
+    return g;
+  };
+
+  // 頭（樞紐在脖子，頭中心在樞紐上方 4px）
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 24 * S;
+  const head = part(0, 0, 8, 8, 8, 32, 0);
+  head.position.y = 4 * S;
+  headGroup.add(head);
+  // 眨眼眼皮與張嘴（用皮膚色近似）
+  const lidMat = new THREE.MeshStandardMaterial({ color: 0xc89878, roughness: 0.9 });
+  const mkLid = (x) => {
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(2.05 * S, 1.05 * S, 0.12 * S), lidMat);
+    lid.position.set(x * S, 5.5 * S, 4.06 * S);
+    lid.scale.y = 0.01;
+    headGroup.add(lid);
+    return lid;
+  };
+  const lidL = mkLid(-1.5), lidR = mkLid(1.5);
+  const mouth = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4 * S, 1.6 * S, 0.12 * S),
+    new THREE.MeshStandardMaterial({ color: 0x4a1f24, roughness: 0.9 }));
+  mouth.position.set(0, 1.6 * S, 4.06 * S);
+  mouth.scale.y = 0.01;
+  headGroup.add(mouth);
+  root.add(headGroup);
+
+  // 身體
+  const body = part(16, 16, 8, 12, 4, 20, 32);
+  body.position.y = 18 * S;
+  root.add(body);
+
+  // 手臂（樞紐在肩膀）
+  const mkArm = (side) => {
+    const isRight = side === "right";
+    const base = isRight ? [40, 16, 40, 32] : (legacy ? [40, 16, 40, 32] : [32, 48, 48, 48]);
+    const arm = part(base[0], base[1], armW, 12, 4, legacy ? undefined : base[2], legacy ? undefined : base[3]);
+    const pivot = new THREE.Group();
+    pivot.position.set((isRight ? -(4 + armW / 2) : (4 + armW / 2)) * S, 23 * S, 0);
+    arm.position.y = -5 * S;
+    if (!isRight && legacy) arm.scale.x = -1;
+    pivot.add(arm);
+    pivot.rotation.z = isRight ? 0.06 : -0.06;
+    root.add(pivot);
+    return pivot;
+  };
+  const armR = mkArm("right"), armL = mkArm("left");
+
+  // 腿
+  const mkLeg = (side) => {
+    const isRight = side === "right";
+    const base = isRight ? [4, 16, 4, 32] : (legacy ? [4, 16, 4, 32] : [20, 48, 4, 48]);
+    const leg = part(base[0], base[1], 4, 12, 4, legacy ? undefined : base[2], legacy ? undefined : base[3]);
+    leg.position.set((isRight ? -2 : 2) * S, 6 * S, 0);
+    if (!isRight && legacy) leg.scale.x = -1;
+    root.add(leg);
+    return leg;
+  };
+  mkLeg("right"); mkLeg("left");
+
+  minecraftParts = { headGroup, lidL, lidR, mouth, armR, armL };
+  modelRoot = new THREE.Group();
+  modelRoot.add(root);
+  scene.add(modelRoot);
+  frameModel(1.15);
+  skinBuffer = buffer; skinName = name; skinSlim = slim;
+  modelBuffer = null; modelName = "";
+  setStatus(`已把 Minecraft 皮膚「${name}」轉成模型（${texW}x${texH}${legacy ? " 舊版格式" : ""}${slim ? "，纖細手臂" : "，經典手臂"}）。開啟攝影機即可即時變臉。`);
+  broadcastSkin();
+}
+
+function broadcastSkin() {
+  if (!channel || OUTPUT_MODE) return;
+  channel.postMessage({ type: "skin", buffer: skinBuffer, name: skinName, slim: skinSlim, framing, bgColor });
+}

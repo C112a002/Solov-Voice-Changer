@@ -121,9 +121,10 @@ vendor/lame.min.js    MP3 編碼器（lamejs 1.2.1，LGPL，未經修改）
 licenses/     第三方授權文件（Material Symbols，Apache 2.0）
 ```
 
-## 即時變臉（v1.5.0）
+## 即時變臉（v1.5.0，Minecraft 皮膚 v1.6.0）
 
 - 匯入 VRM／GLB 模型（或拖放），攝影機臉部追蹤即時驅動頭部、眨眼、張嘴、微笑（MediaPipe Face Landmarker，Apache-2.0；three.js／three-vrm，MIT，首次使用從 CDN 載入）
 - 內建示範頭像，不匯入模型也能先測試
+- **Minecraft 皮膚轉模型**：匯入 64x64／64x32 皮膚 PNG，或輸入玩家名稱直接抓取皮膚，自動組裝成方塊人物（含外層、經典／纖細手臂），眨眼與張嘴會即時反映
 - 「開啟輸出視窗」產生只有模型的 1280×720 乾淨畫面；在 OBS 以「視窗擷取」擷取並啟動虛擬攝影機，即可在 Google Meet／Discord 選「OBS Virtual Camera」用模型露臉（Windows 虛擬攝影機需驅動，透過 OBS 是業界標準做法）
 - 追蹤與渲染都在本機完成，攝影機畫面不上傳
