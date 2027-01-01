@@ -593,6 +593,40 @@
           <div id="aiHistory" class="ai-history"><p class="hint">還沒有生成紀錄。</p></div>
           <p class="hint">參考音檔與文字會直接送到你設定的 AI 服務商處理，並依該服務商的條款計費與保存；本站沒有伺服器，不會收到你的金鑰或音檔。請勿克隆未經授權的他人聲音。</p>
         </div>
+
+        <div class="card">
+          <h2><span class="step">4</span> 即時 AI 變聲（本機 RVC 串流）</h2>
+          <p class="hint">對著麥克風說話，即時變成 AI 克隆的聲音。音訊切塊送到你本機的 RVC 伺服器轉換後即時播放，可輸出到虛擬麥克風（CABLE Input）給 Discord／遊戲／Meet。零 API 費用，延遲取決於你的 GPU。</p>
+          <div class="device-grid">
+            <label class="field"><span>本機伺服器位址</span>
+              <input id="aiStreamUrl" type="text" value="ws://127.0.0.1:8765" spellcheck="false" /></label>
+            <label class="field"><span>輸出裝置</span>
+              <select id="aiStreamOutput"><option value="">系統預設輸出</option></select></label>
+            <label class="field"><span>串流切塊（越小延遲越低、越吃 GPU）</span>
+              <select id="aiStreamChunk">
+                <option value="100">100 ms（低延遲）</option>
+                <option value="200" selected>200 ms（平衡）</option>
+                <option value="400">400 ms（高品質）</option>
+              </select></label>
+          </div>
+          <label class="slider-row"><span>音高偏移 Pitch <output id="val-aiStreamPitch">0 半音</output></span>
+            <input id="aiStreamPitch" type="range" min="-12" max="12" step="1" value="0" /></label>
+          <div class="actions">
+            <button id="aiStreamBtn" class="btn btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg>開始即時 AI 變聲</button>
+          </div>
+          <p id="aiStreamStatus" class="status" role="status"></p>
+          <p id="aiStreamStats" class="hint"></p>
+          <details class="pro-panel">
+            <summary><svg class="icon" aria-hidden="true"><use href="#icon-settings_suggest"></use></svg>本機伺服器安裝與啟動</summary>
+            <ol class="guide-steps">
+              <li>安裝 Python 3.10+，在儲存庫目錄執行 <code>pip install websockets numpy</code></li>
+              <li>先測試鏈路：<code>python server/rvc_stream_server.py</code>（passthrough 模式，會原音回傳，確認麥克風→伺服器→輸出通暢）</li>
+              <li>接 RVC 模型：<code>pip install rvc-python</code>，再執行 <code>python server/rvc_stream_server.py --model 你的模型.pth --index 你的索引.index</code></li>
+              <li>回到這裡按「開始即時 AI 變聲」，輸出選 CABLE Input，Discord／Meet 麥克風選 CABLE Output</li>
+              <li>請戴耳機，避免喇叭聲音被麥克風收回去造成回授</li>
+            </ol>
+          </details>
+        </div>
       </div>
     </section>
 
@@ -703,5 +737,6 @@
   <script src="vendor/lame.min.js"></script>
   <script src="app.js"></script>
   <script type="module" src="face.js?v=8"></script>
+  <script src="stream.js?v=1"></script>
 </body>
 </html>

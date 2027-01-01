@@ -14,6 +14,7 @@ const FILES = [
   "styles.css",
   "app.js",
   "face.js",
+  "stream.js",
   "favicon.svg",
   "icon-192.png",
   "icon-512.png",

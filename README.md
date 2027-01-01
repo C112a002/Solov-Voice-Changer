@@ -128,3 +128,9 @@ licenses/     第三方授權文件（Material Symbols，Apache 2.0）
 - **Minecraft 皮膚轉模型**：匯入 64x64／64x32 皮膚 PNG，或輸入玩家名稱直接抓取皮膚，自動組裝成方塊人物（含外層、經典／纖細手臂），眨眼與張嘴會即時反映
 - 「開啟輸出視窗」產生只有模型的 1280×720 乾淨畫面；在 OBS 以「視窗擷取」擷取並啟動虛擬攝影機，即可在 Google Meet／Discord 選「OBS Virtual Camera」用模型露臉（Windows 虛擬攝影機需驅動，透過 OBS 是業界標準做法）
 - 追蹤與渲染都在本機完成，攝影機畫面不上傳
+
+## 即時 AI 變聲（v1.7.0，本機 RVC 串流）
+
+- AI 聲音克隆分頁步驟 4：麥克風音訊以 16kHz PCM16 小塊經 WebSocket 送到本機伺服器轉換後即時播放，可輸出到虛擬麥克風（CABLE Input）
+- 伺服器腳本 `server/rvc_stream_server.py`：`pip install websockets numpy` 後執行為 passthrough 測試模式；`pip install rvc-python` 並以 `--model` 指定 RVC 模型即啟用即時轉換，支援音高偏移與 100/200/400ms 切塊
+- 顯示來回延遲與送收塊數；零 API 費用，延遲取決於 GPU
