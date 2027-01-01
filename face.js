@@ -723,8 +723,9 @@ async function applyCape(buffer) {
   if (capeMesh) minecraftParts.root.remove(capeMesh);
   capeMesh = capeBox(tex, bitmap.width, bitmap.height);
   const S = 1 / 16;
-  capeMesh.position.set(0, 16 * S, -2.8 * S);
-  capeMesh.rotation.x = 0.1; // 微微向後垂
+  capeMesh.position.set(0, 16 * S, -2.6 * S);
+  capeMesh.scale.x = 1.18;
+  capeMesh.rotation.x = 0.14; // 微微向後垂
   minecraftParts.root.add(capeMesh);
   capeBuffer = buffer;
 }
@@ -738,7 +739,7 @@ function makeNameTagSprite(text) {
   canvas.width = textW + 36;
   canvas.height = 64;
   const c = canvas.getContext("2d");
-  c.fillStyle = "rgba(0,0,0,0.42)";
+  c.fillStyle = "rgba(0,0,0,0.35)";
   c.fillRect(0, 0, canvas.width, canvas.height);
   c.font = font;
   c.textAlign = "center";
@@ -750,7 +751,7 @@ function makeNameTagSprite(text) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  const h = 0.34;
+  const h = 0.22;
   sprite.scale.set(h * canvas.width / canvas.height, h, 1);
   return sprite;
 }
