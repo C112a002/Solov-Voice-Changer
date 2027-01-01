@@ -581,6 +581,7 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
     texImage = canvas;
   }
   const tex = new THREE.Texture(texImage);
+  if (legacy) tex.flipY = false; // canvas 已是翻轉後的影像，避免二次翻轉
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
