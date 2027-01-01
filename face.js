@@ -563,7 +563,24 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
   }
   const unit = texW / 64; // 高解析皮膚縮放
   const legacy = texH === texW / 2;
-  const tex = new THREE.Texture(bitmap);
+  // 舊版皮膚的帽子層常以不透明黑色表示透明，轉成真正的透明像素
+  let texImage = bitmap;
+  if (legacy) {
+    const canvas = document.createElement("canvas");
+    canvas.width = texW; canvas.height = texH;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(bitmap, 0, 0);
+    const img = ctx.getImageData(0, 0, texW, texH);
+    for (let y = 0; y < 16 * unit; y++) {
+      for (let x = 32 * unit; x < 64 * unit; x++) {
+        const i = (y * texW + x) * 4;
+        if (img.data[i] === 0 && img.data[i + 1] === 0 && img.data[i + 2] === 0) img.data[i + 3] = 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    texImage = canvas;
+  }
+  const tex = new THREE.Texture(texImage);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -611,7 +628,7 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
   root.add(headGroup);
 
   // 身體
-  const body = part(16, 16, 8, 12, 4, 20, 32);
+  const body = part(16, 16, 8, 12, 4, legacy ? undefined : 20, legacy ? undefined : 32);
   body.position.y = 18 * S;
   root.add(body);
 
