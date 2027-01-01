@@ -738,6 +738,8 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
   skinBuffer = buffer; skinName = name; skinSlim = slim;
   modelBuffer = null; modelName = "";
   setStatus(`已把 Minecraft 皮膚「${name}」轉成模型（${texW}x${texH}${legacy ? " 舊版格式" : ""}${slim ? "，纖細手臂" : "，經典手臂"}）。開啟攝影機即可即時變臉。`);
+  updateModelInfo(`Minecraft 皮膚模型：${name}（${texW}x${texH}）`);
+  rememberRecent(name);
   capeMesh = null;
   if (capeBuffer) { try { await applyCape(capeBuffer); } catch (_) {} }
   refreshNameTag();
