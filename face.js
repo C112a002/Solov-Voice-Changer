@@ -724,7 +724,7 @@ async function applyCape(buffer) {
   capeMesh = capeBox(tex, bitmap.width, bitmap.height);
   const S = 1 / 16;
   capeMesh.position.set(0, 16 * S, -2.6 * S);
-  capeMesh.scale.x = 1.55;
+  capeMesh.scale.x = 1.9;
   capeMesh.rotation.x = 0.14; // 微微向後垂
   minecraftParts.root.add(capeMesh);
   capeBuffer = buffer;
