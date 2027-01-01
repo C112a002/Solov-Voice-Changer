@@ -556,7 +556,7 @@ async function loadMinecraftSkin(buffer, name, slim = false) {
   await loadLibs();
   if (!renderer) initScene();
   const blob = new Blob([buffer], { type: "image/png" });
-  const bitmap = await createImageBitmap(blob);
+  const bitmap = await createImageBitmap(blob, { imageOrientation: "flipY" });
   const texW = bitmap.width, texH = bitmap.height;
   if (![64, 128, 256].includes(texW) || ![32, 64, 128, 256].includes(texH)) {
     throw new Error(`皮膚尺寸 ${texW}x${texH} 不支援，請用 64x64 或 64x32 的 PNG`);
